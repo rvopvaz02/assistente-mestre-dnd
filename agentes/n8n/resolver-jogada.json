@@ -1,0 +1,425 @@
+{
+  "id": "MestreJogada0001",
+  "name": "Mestre D&D - resolver jogada",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Webhook jogada",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "5f0e2c1a-mestre-jogada",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "jogada",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "a2",
+      "name": "Validar contrato",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const b = $json.body || {};\nconst h = $json.headers || {};\nconst rid = h['x-request-id'] || ('n8n-' + $execution.id);\nif (typeof b.texto !== 'string' || b.texto.trim().length < 3) {\n  return [{ json: { valido: false, request_id: rid, erro: 'campo \"texto\" obrigatório (string com 3+ caracteres)' } }];\n}\nreturn [{ json: { valido: true, request_id: rid, texto: b.texto.trim(), rolagem: b.rolagem || null,\n  idem: h['idempotency-key'] || rid, t0: Date.now() } }];"
+      }
+    },
+    {
+      "id": "a3",
+      "name": "Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a4",
+      "name": "Responder 422",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        500
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ request_id: $json.request_id, status: 'erro', codigo: 'entrada_invalida', mensagem: $json.erro }) }}",
+        "options": {
+          "responseCode": 422
+        }
+      }
+    },
+    {
+      "id": "a5",
+      "name": "Hermes: resolver-jogada",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        200
+      ],
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.HERMES_URL || 'http://127.0.0.1:8642') + '/v1/chat/completions' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HERMES_API_KEY }}"
+            },
+            {
+              "name": "X-Request-ID",
+              "value": "={{ $json.request_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gemini-3.5-flash-lite', provider: 'gemini', model_options: { reasoning_effort: 'low' }, messages: [ { role: 'user', content: '/resolver-jogada ' + JSON.stringify({ texto: $json.texto, rolagem: $json.rolagem, request_id: $json.request_id }) } ] }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "a6",
+      "name": "Extrair JSON do agente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const req = $('Validar contrato').first().json;\nconst content = ($json.choices && $json.choices[0] && $json.choices[0].message.content) || '';\nlet jogada;\ntry {\n  const m = content.match(/\\{[\\s\\S]*\\}/);\n  jogada = JSON.parse(m ? m[0] : content);\n} catch (e) {\n  jogada = { resultado: 'indeterminado', erros: ['resposta do agente fora do contrato'], bruto: content.slice(0, 500) };\n}\nreturn [{ json: { request_id: req.request_id, status: 'ok', modo: 'agente', jogada, latencia_s: (Date.now() - req.t0) / 1000 } }];"
+      }
+    },
+    {
+      "id": "a7",
+      "name": "Responder 200 (agente)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "a8",
+      "name": "API: fallback só regra",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        320
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MESTRE_API_URL || 'http://127.0.0.1:8000') + '/v1/perguntar' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Request-ID",
+              "value": "={{ $('Validar contrato').first().json.request_id }}"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'fallback-' + $('Validar contrato').first().json.idem }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.MESTRE_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ pergunta: $('Validar contrato').first().json.texto }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "a9",
+      "name": "Responder 200 (degradado)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ request_id: $('Validar contrato').first().json.request_id, status: 'ok', modo: 'degradado', aviso: 'Agente indisponível: devolvendo só a consulta de regra, sem cálculo da jogada.', regra: $json, latencia_s: (Date.now() - $('Validar contrato').first().json.t0) / 1000 }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "a10",
+      "name": "Responder 503",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        500
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ request_id: $('Validar contrato').first().json.request_id, status: 'erro', modo: 'indisponivel', codigo: 'servicos_indisponiveis', tentar_novamente: true }) }}",
+        "options": {
+          "responseCode": 503,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Retry-After",
+                "value": "30"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "a11",
+      "name": "API: verificar jogada",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        100
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MESTRE_API_URL || 'http://127.0.0.1:8000') + '/v1/jogada/verificar' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Request-ID",
+              "value": "={{ $json.request_id }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.MESTRE_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ request_id: $json.request_id, jogada: $json.jogada }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      }
+    },
+    {
+      "id": "a12",
+      "name": "Montar resposta verificada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        40
+      ],
+      "parameters": {
+        "jsCode": "const base = $('Extrair JSON do agente').first().json;\nconst t0 = $('Validar contrato').first().json.t0;\nreturn [{ json: { ...base, jogada: $json.jogada, verificacao: $json.verificacao, latencia_s: (Date.now() - t0) / 1000 } }];"
+      }
+    },
+    {
+      "id": "a13",
+      "name": "Sem verificação: indeterminado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        180
+      ],
+      "parameters": {
+        "jsCode": "// Sem o rastro da API, nada garante que os números e as fontes do agente vieram do sistema.\nconst base = $('Extrair JSON do agente').first().json;\nconst t0 = $('Validar contrato').first().json.t0;\nconst jogada = { ...base.jogada, resultado: 'indeterminado', total: null, alvo_efetivo: null, ajustes_alvo: [],\n  erros: [...(base.jogada.erros || []), 'API indisponível para verificar a saída do agente'] };\nreturn [{ json: { ...base, jogada, verificacao: { confere: false, divergencias: ['verificação indisponível'] }, latencia_s: (Date.now() - t0) / 1000 } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook jogada": {
+      "main": [
+        [
+          {
+            "node": "Validar contrato",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar contrato": {
+      "main": [
+        [
+          {
+            "node": "Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "Hermes: resolver-jogada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 422",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hermes: resolver-jogada": {
+      "main": [
+        [
+          {
+            "node": "Extrair JSON do agente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "API: fallback só regra",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair JSON do agente": {
+      "main": [
+        [
+          {
+            "node": "API: verificar jogada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API: fallback só regra": {
+      "main": [
+        [
+          {
+            "node": "Responder 200 (degradado)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 503",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API: verificar jogada": {
+      "main": [
+        [
+          {
+            "node": "Montar resposta verificada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sem verificação: indeterminado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar resposta verificada": {
+      "main": [
+        [
+          {
+            "node": "Responder 200 (agente)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sem verificação: indeterminado": {
+      "main": [
+        [
+          {
+            "node": "Responder 200 (agente)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
