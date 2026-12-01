@@ -30,7 +30,7 @@ class Rastro:
     def _get(self, rid: str) -> dict:
         r = self._d.get(rid)
         if r is None or time.time() - r["criado"] > self.ttl_s:
-            r = {"criado": time.time(), "consultas": [], "calculos": []}
+            r = {"criado": time.time(), "consultas": [], "calculos": [], "hermes_sessao": ""}
             self._d[rid] = r
         self._d.move_to_end(rid)
         while len(self._d) > self.max_ids:
@@ -43,6 +43,12 @@ class Rastro:
                                                 "fontes": [f["citacao"] for f in out.get("fontes") or []],
                                                 "cache": bool(out.get("cache"))})
 
+    def sessao(self, rid: str, hermes_sessao: str) -> None:
+        """Liga o request_id à sessão do Hermes: o Hermes não grava o nosso id no log dele."""
+        if hermes_sessao:
+            with self._lock:
+                self._get(rid)["hermes_sessao"] = hermes_sessao
+
     def calculo(self, rid: str, resultado: dict) -> None:
         with self._lock:
             self._get(rid)["calculos"].append({k: resultado.get(k) for k in
@@ -52,8 +58,9 @@ class Rastro:
         with self._lock:
             r = self._d.get(rid)
             if r is None or time.time() - r["criado"] > self.ttl_s:
-                return {"request_id": rid, "consultas": [], "calculos": []}
-            return {"request_id": rid, "consultas": list(r["consultas"]), "calculos": list(r["calculos"])}
+                return {"request_id": rid, "consultas": [], "calculos": [], "hermes_sessao": ""}
+            return {"request_id": rid, "consultas": list(r["consultas"]), "calculos": list(r["calculos"]),
+                    "hermes_sessao": r.get("hermes_sessao", "")}
 
 
 def verificar_jogada(jogada: dict, rastro: dict) -> dict:

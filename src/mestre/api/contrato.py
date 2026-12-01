@@ -59,6 +59,7 @@ class JogadaIn(BaseModel):
 class VerificarIn(BaseModel):
     request_id: str = Field(min_length=1, max_length=100)
     jogada: dict
+    hermes_sessao: str = Field("", max_length=100, description="X-Hermes-Session-Id da chamada ao agente (para o traço)")
 
 
 class TranscricaoOut(BaseModel):
