@@ -118,7 +118,12 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ model: 'gemini-3.5-flash-lite', provider: 'gemini', model_options: { reasoning_effort: 'low' }, messages: [ { role: 'user', content: '/resolver-jogada ' + JSON.stringify({ texto: $json.texto, rolagem: $json.rolagem, request_id: $json.request_id }) } ] }) }}",
         "options": {
-          "timeout": 120000
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
         }
       }
     },
@@ -132,7 +137,7 @@
         100
       ],
       "parameters": {
-        "jsCode": "const req = $('Validar contrato').first().json;\nconst content = ($json.choices && $json.choices[0] && $json.choices[0].message.content) || '';\nlet jogada;\ntry {\n  const m = content.match(/\\{[\\s\\S]*\\}/);\n  jogada = JSON.parse(m ? m[0] : content);\n} catch (e) {\n  jogada = { resultado: 'indeterminado', erros: ['resposta do agente fora do contrato'], bruto: content.slice(0, 500) };\n}\nreturn [{ json: { request_id: req.request_id, status: 'ok', modo: 'agente', jogada, latencia_s: (Date.now() - req.t0) / 1000 } }];"
+        "jsCode": "const req = $('Validar contrato').first().json;\n// Resposta completa (fullResponse): corpo + cabeçalhos. O id da sessão do Hermes liga o nosso\n// request_id ao log do agente, que não grava o nosso id.\nconst corpo = $json.body || $json;\nconst hermes_sessao = ($json.headers && $json.headers['x-hermes-session-id']) || '';\nconst content = (corpo.choices && corpo.choices[0] && corpo.choices[0].message.content) || '';\nlet jogada;\ntry {\n  const m = content.match(/\\{[\\s\\S]*\\}/);\n  jogada = JSON.parse(m ? m[0] : content);\n} catch (e) {\n  jogada = { resultado: 'indeterminado', erros: ['resposta do agente fora do contrato'], bruto: content.slice(0, 500) };\n}\nreturn [{ json: { request_id: req.request_id, status: 'ok', modo: 'agente', hermes_sessao, jogada, latencia_s: (Date.now() - req.t0) / 1000 } }];"
       }
     },
     {
@@ -260,7 +265,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ request_id: $json.request_id, jogada: $json.jogada }) }}",
+        "jsonBody": "={{ JSON.stringify({ request_id: $json.request_id, jogada: $json.jogada, hermes_sessao: $json.hermes_sessao }) }}",
         "options": {
           "timeout": 10000
         }

@@ -101,7 +101,9 @@ Definido em [`src/mestre/api/contrato.py`](../src/mestre/api/contrato.py). Docum
 `http://localhost:8000/docs`.
 
 - `X-Request-ID` atravessa os três processos e aparece no log de cada um. No MCP, ele vai como argumento
-  `request_id` das ferramentas. É o fio para reconstruir uma jogada do início ao fim.
+  `request_id` das ferramentas. É o fio para reconstruir uma jogada do início ao fim. O Hermes não grava o
+  nosso id no log dele; o n8n lê o `X-Hermes-Session-Id` da resposta e repassa à API, que liga os dois no
+  rastro. Com isso, `scripts/traco.py <request_id>` monta a linha do tempo nos três processos.
 - `Idempotency-Key` em todo POST. Repetir a mesma chave com o mesmo corpo devolve a resposta gravada
   (`Idempotent-Replay: true`) sem chamar o LLM de novo; mesma chave com outro corpo, 409. Uma repetição
   que chega **enquanto a primeira ainda roda** espera por ela (trava por chave), em vez de executar duas vezes.

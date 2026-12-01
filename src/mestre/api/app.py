@@ -190,7 +190,9 @@ def jogada_verificar(body: VerificarIn, request: Request):
     """Confere a saída do agente contra o rastro da jogada; o n8n chama antes de responder ao Mestre."""
     from mestre.regras.verificacao import verificar_jogada
 
-    return verificar_jogada(body.jogada, request.app.state.servico.rastro.ver(body.request_id))
+    rastro = request.app.state.servico.rastro
+    rastro.sessao(body.request_id, body.hermes_sessao)
+    return verificar_jogada(body.jogada, rastro.ver(body.request_id))
 
 
 def _save_upload(data: bytes, suffix: str) -> Path:

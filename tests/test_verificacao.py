@@ -53,3 +53,10 @@ def test_rastro_limita_tamanho():
     for rid in ("a", "b", "c"):
         r.calculo(rid, {"resultado": "acerto"})
     assert r.ver("a")["calculos"] == [] and r.ver("c")["calculos"]
+
+
+def test_rastro_guarda_sessao_do_hermes():
+    r = Rastro()
+    r.sessao("j9", "api-abc")
+    r.calculo("j9", {"resultado": "erro"})
+    assert r.ver("j9")["hermes_sessao"] == "api-abc"
