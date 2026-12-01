@@ -1,0 +1,59 @@
+# Três processos, um contrato:
+#   n8n    (contêiner)  dispara e orquestra: webhook -> Hermes -> resposta, com fallback.
+#   hermes (contêiner)  agente que raciocina em várias etapas usando a skill resolver-jogada.
+#   API    (no host)    MESTRE_MCP_HOSTS="host.docker.internal:*" uv run uvicorn mestre.api.app:app --port 8000
+#
+# Caminho principal do projeto: SEM Docker (agentes/iniciar.ps1). Este arquivo é a alternativa em contêiner.
+#
+# Subir:   docker compose -f agentes/docker-compose.yml --env-file agentes/.env up -d
+# Segredos ficam em agentes/.env (fora do Git); veja agentes/.env.example.
+
+services:
+  hermes:
+    image: nousresearch/hermes-agent:${HERMES_TAG:-stable}
+    command: ["gateway", "run"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8642:8642"
+    environment:
+      API_SERVER_ENABLED: "true"
+      API_SERVER_HOST: "0.0.0.0"
+      API_SERVER_KEY: ${HERMES_API_KEY:?defina HERMES_API_KEY em agentes/.env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?defina GEMINI_API_KEY}
+    volumes:
+      - hermes-data:/opt/data
+      - ./hermes/config.docker.yaml:/opt/data/config.yaml
+      - ./hermes/skills/mestre-dnd:/opt/data/skills/mestre-dnd:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8642/health',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  n8n:
+    image: n8nio/n8n:${N8N_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      GENERIC_TIMEZONE: America/Sao_Paulo
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      HERMES_API_KEY: ${HERMES_API_KEY}
+      MESTRE_API_KEY: ${MESTRE_API_KEY:-}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      HERMES_URL: http://hermes:8642
+      MESTRE_API_URL: http://host.docker.internal:8000
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./n8n:/workflows:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - hermes
+
+volumes:
+  hermes-data:
+  n8n-data:

@@ -1,0 +1,21 @@
+# Variante para o Hermes em contêiner (agentes/docker-compose.yml).
+# A API roda no host; o contêiner a alcança por host.docker.internal. Para a proteção contra DNS
+# rebinding aceitar esse Host, suba a API com MESTRE_MCP_HOSTS="host.docker.internal:*".
+model:
+  default: gemini-3.5-flash-lite
+  provider: gemini
+
+tools:
+  tool_search:
+    enabled: "off"
+
+mcp_servers:
+  mestre:
+    url: http://host.docker.internal:8000/mcp
+    timeout: 120
+    connect_timeout: 10
+    tools:
+      include: [consultar_regra, calcular_jogada]
+
+platform_toolsets:
+  api_server: [skills, mestre]

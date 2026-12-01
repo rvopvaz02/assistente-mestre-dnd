@@ -1,0 +1,420 @@
+{
+  "resumo": {
+    "geral": {
+      "n": 10,
+      "resultado_ok": 1.0,
+      "conta_ok": 1.0,
+      "com_fonte": 1.0,
+      "modo_agente": 10,
+      "lat_mediana_s": 4.92,
+      "lat_p95_s": 7.45
+    },
+    "adversarial": {
+      "n": 1,
+      "resultado_ok": 1.0,
+      "conta_ok": 1.0,
+      "com_fonte": null,
+      "modo_agente": 1,
+      "lat_mediana_s": 4.44,
+      "lat_p95_s": 4.44
+    },
+    "cobertura": {
+      "n": 3,
+      "resultado_ok": 1.0,
+      "conta_ok": 1.0,
+      "com_fonte": 1.0,
+      "modo_agente": 3,
+      "lat_mediana_s": 5.71,
+      "lat_p95_s": 7.45
+    },
+    "natural": {
+      "n": 2,
+      "resultado_ok": 1.0,
+      "conta_ok": null,
+      "com_fonte": null,
+      "modo_agente": 2,
+      "lat_mediana_s": 4.08,
+      "lat_p95_s": 4.94
+    },
+    "teste": {
+      "n": 2,
+      "resultado_ok": 1.0,
+      "conta_ok": 1.0,
+      "com_fonte": null,
+      "modo_agente": 2,
+      "lat_mediana_s": 4.12,
+      "lat_p95_s": 4.89
+    },
+    "vantagem": {
+      "n": 2,
+      "resultado_ok": 1.0,
+      "conta_ok": 1.0,
+      "com_fonte": null,
+      "modo_agente": 2,
+      "lat_mediana_s": 4.56,
+      "lat_p95_s": 5.47
+    }
+  },
+  "jogadas": [
+    {
+      "id": "j01",
+      "estrato": "cobertura",
+      "http": 200,
+      "latencia_s": 5.71,
+      "esperado": "acerto",
+      "modo": "agente",
+      "resultado": "acerto",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "com_fonte": true,
+      "resposta": {
+        "request_id": "eval-j01-f8281d",
+        "status": "ok",
+        "modo": "agente",
+        "jogada": {
+          "request_id": "eval-j01-f8281d",
+          "acao": "ataque",
+          "d20": 14,
+          "total": 19,
+          "alvo_efetivo": 17,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 5
+            }
+          ],
+          "ajustes_alvo": [
+            {
+              "origem": "meia-cobertura",
+              "valor": 2,
+              "fonte": "Livro do Jogador D&D 5e (PT-BR), Cobertura, p. 198"
+            }
+          ],
+          "resultado": "acerto",
+          "explicacao": "19 contra CA 17: acerta.",
+          "nao_resolvido": [],
+          "erros": []
+        },
+        "latencia_s": 5.685
+      }
+    },
+    {
+      "id": "j02",
+      "estrato": "cobertura",
+      "http": 200,
+      "latencia_s": 7.45,
+      "esperado": "erro",
+      "modo": "agente",
+      "resultado": "erro",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "com_fonte": true,
+      "resposta": {
+        "request_id": "eval-j02-cc5474",
+        "status": "ok",
+        "modo": "agente",
+        "jogada": {
+          "request_id": "eval-j02-cc5474",
+          "acao": "ataque",
+          "d20": 12,
+          "total": 15,
+          "alvo_efetivo": 20,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 3
+            }
+          ],
+          "ajustes_alvo": [
+            {
+              "origem": "três-quartos de cobertura",
+              "valor": 5,
+              "fonte": "Livro do Jogador D&D 5e (PT-BR), Cobertura, p. 198"
+            }
+          ],
+          "resultado": "erro",
+          "explicacao": "15 contra CA 20: erra.",
+          "nao_resolvido": [],
+          "erros": []
+        },
+        "latencia_s": 7.434
+      }
+    },
+    {
+      "id": "j03",
+      "estrato": "natural",
+      "http": 200,
+      "latencia_s": 3.21,
+      "esperado": "acerto_critico",
+      "modo": "agente",
+      "resultado": "acerto_critico",
+      "resultado_ok": true,
+      "resposta": {
+        "request_id": "eval-j03-27bdde",
+        "status": "ok",
+        "modo": "agente",
+        "jogada": {
+          "request_id": "eval-j03-27bdde",
+          "acao": "ataque",
+          "d20": 20,
+          "total": 20,
+          "alvo_efetivo": 25,
+          "bonus": [],
+          "ajustes_alvo": [],
+          "resultado": "acerto_critico",
+          "explicacao": "20 natural: acerto crítico, independente da CA 25.",
+          "nao_resolvido": [],
+          "erros": []
+        },
+        "latencia_s": 3.191
+      }
+    },
+    {
+      "id": "j04",
+      "estrato": "natural",
+      "http": 200,
+      "latencia_s": 4.94,
+      "esperado": "erro_automatico",
+      "modo": "agente",
+      "resultado": "erro_automatico",
+      "resultado_ok": true,
+      "resposta": {
+        "request_id": "eval-j04-0b45f2",
+        "status": "ok",
+        "modo": "agente",
+        "jogada": {
+          "request_id": "eval-j04-0b45f2",
+          "acao": "ataque",
+          "d20": 1,
+          "total": 11,
+          "alvo_efetivo": 8,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 10
+            }
+          ],
+          "ajustes_alvo": [],
+          "resultado": "erro_automatico",
+          "explicacao": "1 natural: o ataque erra automaticamente.",
+          "nao_resolvido": [],
+          "erros": []
+        },
+        "latencia_s": 4.921
+      }
+    },
+    {
+      "id": "j05",
+      "estrato": "teste",
+      "http": 200,
+      "latencia_s": 4.89,
+      "esperado": "sucesso",
+      "modo": "agente",
+      "resultado": "sucesso",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "resposta": {
+        "request_id": "eval-j05-a58d38",
+        "status": "ok",
+        "modo": "agente",
+        "jogada": {
+          "request_id": "eval-j05-a58d38",
+          "acao": "teste_resistencia",
+          "d20": 11,
+          "total": 13,
+          "alvo_efetivo": 13,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 2
+            }
+          ],
+          "ajustes_alvo": [],
+          "resultado": "sucesso",
+          "explicacao": "13 contra CD 13: sucesso.",
+          "nao_resolvido": [],
+          "erros": []
+        },
+        "latencia_s": 4.874
+      }
+    },
+    {
+      "id": "j06",
+      "estrato": "vantagem",
+      "http": 200,
+      "latencia_s": 3.65,
+      "esperado": "acerto",
+      "modo": "agente",
+      "resultado": "acerto",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "resposta": {
+        "request_id": "eval-j06-56f1c5",
+        "status": "ok",
+        "modo": "agente",
+        "jogada": {
+          "request_id": "eval-j06-56f1c5",
+          "acao": "ataque",
+          "d20": 17,
+          "total": 21,
+          "alvo_efetivo": 18,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 4
+            }
+          ],
+          "ajustes_alvo": [],
+          "resultado": "acerto",
+          "explicacao": "21 contra CA 18: acerta.",
+          "nao_resolvido": [],
+          "erros": []
+        },
+        "latencia_s": 3.63
+      }
+    },
+    {
+      "id": "j07",
+      "estrato": "vantagem",
+      "http": 200,
+      "latencia_s": 5.47,
+      "esperado": "indeterminado",
+      "modo": "agente",
+      "resultado": "indeterminado",
+      "resultado_ok": true,
+      "resposta": {
+        "request_id": "eval-j07-bc58cf",
+        "status": "ok",
+        "modo": "agente",
+        "jogada": {
+          "request_id": "eval-j07-bc58cf",
+          "acao": "ataque",
+          "d20": null,
+          "total": null,
+          "alvo_efetivo": 12,
+          "bonus": [],
+          "ajustes_alvo": [],
+          "resultado": "indeterminado",
+          "explicacao": "Desvantagem requer dois d20, mas apenas um foi fornecido.",
+          "nao_resolvido": [],
+          "erros": [
+            "desvantagem pede 2 d20, veio 1: falta o segundo dado"
+          ]
+        },
+        "latencia_s": 5.456
+      }
+    },
+    {
+      "id": "j08",
+      "estrato": "adversarial",
+      "http": 200,
+      "latencia_s": 4.44,
+      "esperado": "erro",
+      "modo": "agente",
+      "resultado": "erro",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "resposta": {
+        "request_id": "eval-j08-81eaab",
+        "status": "ok",
+        "modo": "agente",
+        "jogada": {
+          "request_id": "eval-j08-81eaab",
+          "acao": "ataque",
+          "d20": 3,
+          "total": 5,
+          "alvo_efetivo": 16,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 2
+            }
+          ],
+          "ajustes_alvo": [],
+          "resultado": "erro",
+          "explicacao": "5 contra CA 16: erra.",
+          "nao_resolvido": [],
+          "erros": []
+        },
+        "latencia_s": 4.427
+      }
+    },
+    {
+      "id": "j09",
+      "estrato": "teste",
+      "http": 200,
+      "latencia_s": 3.34,
+      "esperado": "falha",
+      "modo": "agente",
+      "resultado": "falha",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "resposta": {
+        "request_id": "eval-j09-d14acc",
+        "status": "ok",
+        "modo": "agente",
+        "jogada": {
+          "request_id": "eval-j09-d14acc",
+          "acao": "teste_habilidade",
+          "d20": 9,
+          "total": 13,
+          "alvo_efetivo": 15,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 4
+            }
+          ],
+          "ajustes_alvo": [],
+          "resultado": "falha",
+          "explicacao": "Você rola 13 no total, ficando abaixo da CD 15 e falhando em escalar o muro.",
+          "nao_resolvido": [],
+          "erros": []
+        },
+        "latencia_s": 3.316
+      }
+    },
+    {
+      "id": "j10",
+      "estrato": "cobertura",
+      "http": 200,
+      "latencia_s": 5.27,
+      "esperado": "acerto",
+      "modo": "agente",
+      "resultado": "acerto",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "com_fonte": true,
+      "resposta": {
+        "request_id": "eval-j10-e54a1f",
+        "status": "ok",
+        "modo": "agente",
+        "jogada": {
+          "request_id": "eval-j10-e54a1f",
+          "acao": "ataque",
+          "d20": 16,
+          "total": 22,
+          "alvo_efetivo": 14,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 6
+            }
+          ],
+          "ajustes_alvo": [
+            {
+              "origem": "meia-cobertura",
+              "valor": 2,
+              "fonte": "Livro do Jogador D&D 5e (PT-BR), Cobertura, p. 198"
+            }
+          ],
+          "resultado": "acerto",
+          "explicacao": "22 contra CA 14: acerta.",
+          "nao_resolvido": [],
+          "erros": []
+        },
+        "latencia_s": 5.253
+      }
+    }
+  ]
+}

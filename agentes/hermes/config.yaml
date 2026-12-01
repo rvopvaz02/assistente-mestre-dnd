@@ -1,0 +1,22 @@
+# Configuração do Hermes Agent usada pelo projeto (modo nativo, sem Docker).
+# agentes/iniciar.ps1 aplica estas chaves com "hermes config set", que preserva o resto do
+# %LOCALAPPDATA%\hermes\config.yaml. Variante em contêiner: config.docker.yaml.
+model:
+  default: gemini-3.5-flash-lite   # o n8n ainda pede reasoning_effort: low por requisição
+  provider: gemini
+
+tools:
+  tool_search:
+    enabled: "off"   # só 2 ferramentas: esconder atrás de tool_search custaria uma volta a mais do agente
+
+# As regras e a conta vêm da API do assistente, pelo MCP. O agente só enxerga estas duas ferramentas.
+mcp_servers:
+  mestre:
+    url: http://127.0.0.1:8000/mcp
+    timeout: 120
+    tools:
+      include: [consultar_regra, calcular_jogada]
+
+# A plataforma da API do Hermes (usada pelo n8n) só tem skills + MCP: sem terminal, arquivos ou navegador.
+platform_toolsets:
+  api_server: [skills, mestre]

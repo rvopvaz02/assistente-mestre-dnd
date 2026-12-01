@@ -13,11 +13,11 @@ Trabalho apresentado ao curso [BI MASTER](https://ica.puc-rio.ai/bi-master) como
 
 ### Resumo
 
-Em sessões presenciais de RPG de mesa, o Mestre precisa interromper a narrativa para procurar regras nos livros, anotar ações e conferir o tabuleiro, o que quebra a imersão do grupo. Este trabalho desenvolve um copiloto multimodal para o Mestre de Dungeons & Dragons 5ª edição. O sistema ouve a mesa, consulta as regras com evidência e interpreta o estado físico do jogo. A voz é transcrita com Whisper e adaptada ao jargão do jogo por três estratégias: prompt de vocabulário, dicionário de correções e pós-correção por LLM. As duas primeiras são comparadas com protocolo sem vazamento entre construção e teste. As regras são consultadas por geração aumentada por recuperação (RAG) sobre o Livro do Jogador. A ingestão é governada, com versão, vigência e permissão por trecho. A busca é híbrida (BM25 + embeddings multilíngues no ChromaDB) com reordenação por *cross-encoder*. Cada afirmação traz a citação da página, e uma política de abstenção em duas camadas recusa responder quando a regra não está no material. Em um conjunto de teste estratificado (rotineiras, compostas, negativas e adversariais), a busca híbrida com reordenação recuperou a evidência correta entre os 5 primeiros trechos em 95,2% dos casos, contra 72,6% da busca apenas vetorial. Um índice de elementos visuais seleciona só as páginas em que o texto extraído não basta (tabelas, letras capitulares, ilustrações), que são lidas uma vez por um modelo multimodal e guardadas em cache. Em perguntas sobre tabelas, a leitura visual elevou o acerto de 75% para 92%. O trabalho documenta onde o sistema falha, como perguntas cuja evidência é só citada de passagem no texto e tabelas preteridas pelo reordenador, e prevê as etapas de orquestração por agentes, adaptação de modelo por LoRA e publicação como API.
+Em sessões presenciais de RPG de mesa, o Mestre precisa interromper a narrativa para procurar regras nos livros, anotar ações e conferir o tabuleiro, o que quebra a imersão do grupo. Este trabalho desenvolve um copiloto multimodal para o Mestre de Dungeons & Dragons 5ª edição. O sistema ouve a mesa, consulta as regras com evidência e interpreta o estado físico do jogo. A voz é transcrita com Whisper e adaptada ao jargão do jogo por três estratégias: prompt de vocabulário, dicionário de correções e pós-correção por LLM. As duas primeiras são comparadas com protocolo sem vazamento entre construção e teste. As regras são consultadas por geração aumentada por recuperação (RAG) sobre o Livro do Jogador. A ingestão é governada, com versão, vigência e permissão por trecho. A busca é híbrida (BM25 + embeddings multilíngues no ChromaDB) com reordenação por *cross-encoder*. Cada afirmação traz a citação da página, e uma política de abstenção em duas camadas recusa responder quando a regra não está no material. Em um conjunto de teste estratificado (rotineiras, compostas, negativas e adversariais), a busca híbrida com reordenação recuperou a evidência correta entre os 5 primeiros trechos em 95,2% dos casos, contra 72,6% da busca apenas vetorial. Um índice de elementos visuais seleciona só as páginas em que o texto extraído não basta (tabelas, letras capitulares, ilustrações), que são lidas uma vez por um modelo multimodal e guardadas em cache. Em perguntas sobre tabelas, a leitura visual elevou o acerto de 75% para 92%. Para resolver jogadas narradas, três processos cooperam sob um contrato com correlação e idempotência: o n8n recebe e roteia, o agente Hermes decompõe a narração em consultas de regra e a API do assistente responde pelo protocolo MCP, fazendo a conta de forma determinística. Em 10 jogadas com gabarito, o fluxo acertou o resultado e a conta em todas, com mediana de 4,9 s. Ao derrubar cada processo de propósito, o sistema degradou de forma controlada, e o teste revelou que o agente inventava números e citações quando as ferramentas falhavam; a saída do agente passou a ser conferida contra o rastro da API. O trabalho documenta onde o sistema falha, como perguntas cuja evidência é só citada de passagem no texto e tabelas preteridas pelo reordenador, e prevê as etapas de adaptação de modelo por LoRA e publicação como API.
 
 ### Abstract
 
-During in-person tabletop role-playing sessions, the Game Master often has to pause the story to look up rules, take notes and check the board, which breaks the table's immersion. This work builds a multimodal copilot for Dungeons & Dragons 5th edition Game Masters. The system listens to the table, looks up rules with evidence and interprets the physical game state. Speech is transcribed with Whisper and adapted to game jargon with three strategies: a vocabulary prompt, a correction dictionary and LLM post-correction. The first two are compared under a leakage-free protocol. Rules are answered by retrieval-augmented generation (RAG) over the Player's Handbook. Ingestion is governed, with version, validity and permission metadata per chunk. Retrieval is hybrid (BM25 + multilingual embeddings in ChromaDB) with cross-encoder reranking. Every claim cites its page, and a two-layer abstention policy declines to answer when the rule is not in the loaded material. On a stratified test set (routine, compound, negative and adversarial questions), hybrid retrieval with reranking found the correct evidence in the top 5 chunks in 95.2% of cases, against 72.6% for dense-only retrieval. A visual-element index selects only the pages where extracted text falls short (tables, drop caps, illustrations); a multimodal model reads them once and the result is cached. On table questions, visual reading raised accuracy from 75% to 92%. The work documents where the system fails and lays out the next stages: agent orchestration, LoRA model adaptation and deployment as an API.
+During in-person tabletop role-playing sessions, the Game Master often has to pause the story to look up rules, take notes and check the board, which breaks the table's immersion. This work builds a multimodal copilot for Dungeons & Dragons 5th edition Game Masters. The system listens to the table, looks up rules with evidence and interprets the physical game state. Speech is transcribed with Whisper and adapted to game jargon with three strategies: a vocabulary prompt, a correction dictionary and LLM post-correction. The first two are compared under a leakage-free protocol. Rules are answered by retrieval-augmented generation (RAG) over the Player's Handbook. Ingestion is governed, with version, validity and permission metadata per chunk. Retrieval is hybrid (BM25 + multilingual embeddings in ChromaDB) with cross-encoder reranking. Every claim cites its page, and a two-layer abstention policy declines to answer when the rule is not in the loaded material. On a stratified test set (routine, compound, negative and adversarial questions), hybrid retrieval with reranking found the correct evidence in the top 5 chunks in 95.2% of cases, against 72.6% for dense-only retrieval. A visual-element index selects only the pages where extracted text falls short (tables, drop caps, illustrations); a multimodal model reads them once and the result is cached. On table questions, visual reading raised accuracy from 75% to 92%. To resolve narrated dice rolls, three processes cooperate under a contract with correlation IDs and idempotency: n8n receives and routes, the Hermes agent decomposes the narration into rule lookups, and the assistant API answers over MCP and does the arithmetic deterministically. On 10 rolls with ground truth, the flow got every result and computation right, with a 4.9 s median. Killing each process on purpose showed controlled degradation and exposed that the agent fabricated numbers and citations when its tools failed; the agent's output is now checked against the API's trace. The work documents where the system fails and lays out the next stages: LoRA model adaptation and deployment as an API.
 
 ---
 
@@ -42,6 +42,19 @@ flowchart LR
     Aud --> TTS[Resposta falada edge-tts]
 ```
 
+Jogadas narradas passam por três processos (detalhes, diagrama de chamadas e falhas em [`docs/agentes.md`](docs/agentes.md)):
+
+```mermaid
+flowchart LR
+    C[Narração da jogada] --> N[n8n<br/>webhook, validação, timeout, fallback]
+    N --> H[Hermes Agent<br/>skill resolver-jogada]
+    H -- MCP consultar_regra --> A[API do assistente<br/>RAG + cache]
+    H -- MCP calcular_jogada --> A
+    N -- verificar saída × rastro --> A
+    N -. Hermes caiu .-> A
+    N --> R[Resposta: resultado, conta e citações]
+```
+
 | Componente | Onde fica | Escolha e motivo |
 |---|---|---|
 | Transcrição | `src/mestre/asr/transcriber.py` | faster-whisper `large-v3-turbo` na GPU (RTX 5070), com volta automática para a CPU |
@@ -52,6 +65,9 @@ flowchart LR
 | Resposta | `src/mestre/rag/answer.py` | citação por frase, abstenção em 2 camadas, trechos tratados como dados (defesa contra injeção) |
 | Visão nas páginas | `src/mestre/vision/pages.py` | heurística escolhe as páginas que precisam de visão; tabelas viram frases "coluna: valor"; capitulares corrigem títulos; cache por hash da imagem |
 | Visão na mesa | `src/mestre/vision/table.py` | foto → JSON com dados (tipo, valor, confiança), miniaturas e mapa |
+| API e contrato | `src/mestre/api/` | FastAPI com REST (`/v1`) e MCP (`/mcp`) sobre o mesmo serviço; correlação por `X-Request-ID`, idempotência com trava por chave, cache de regras, rastro por jogada |
+| Regras determinísticas | `src/mestre/regras/` | conta da jogada (vantagem, 20 e 1 naturais) e verificação da saída do agente contra o rastro |
+| Agentes | `agentes/` | n8n (fluxo `resolver-jogada.json`) + Hermes (skill `resolver-jogada`, só com as ferramentas MCP, sem terminal) |
 | LLM | `src/mestre/llm.py` | Gemini: `gemini-3.5-flash-lite` para respostas em tempo real e `gemini-3.5-flash` para ler páginas offline; trocável por qualquer objeto com `generate()` |
 
 ## Como executar
@@ -72,6 +88,15 @@ uv run python scripts/eval_wer.py   # métricas de voz (precisa dos áudios em d
 uv run python scripts/eval_visao.py # texto extraído x texto + visão
 uv run python scripts/eval_mesa.py  # leitura de dados (precisa das fotos em data/mesa/)
 uv run pytest                       # testes unitários
+```
+
+Etapa de agentes, nativo no Windows, sem Docker e sem administrador (detalhes em [`docs/agentes.md`](docs/agentes.md)):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File agentes\instalar.ps1   # uma vez: Hermes, Node 24 portátil e n8n
+powershell -ExecutionPolicy Bypass -File agentes\iniciar.ps1    # sobe API, Hermes e n8n em 127.0.0.1
+uv run python scripts/eval_agentes.py                          # 10 jogadas de ponta a ponta
+powershell -ExecutionPolicy Bypass -File agentes\iniciar.ps1 -Parar
 ```
 
 ## Resultados
@@ -184,6 +209,28 @@ A leitura de páginas roda uma vez, offline, e fica em cache. Por isso vale paga
 
 `uv run mestre mesa foto.jpg` devolve um JSON com os dados rolados (tipo pela forma, valor da face de cima e confiança), as miniaturas com posição na grade e a descrição do mapa. O prompt proíbe inventar: numa imagem sem dados (uma ilustração do livro), a resposta veio com listas vazias e a observação de que não era uma mesa de jogo. A avaliação (`scripts/eval_mesa.py`) mede foto 100% certa, precisão, revocação e acerto do tipo do dado, por condição de luz e ângulo. Ela aguarda as fotos com gabarito em [`data/mesa/`](data/mesa/README.md).
 
+### Agentes: jogadas de ponta a ponta
+
+Uma narração como "a ladina rola 12 e soma +3 para atacar o bandido de CA 15, que está com três quartos de cobertura" entra pelo webhook do n8n, o Hermes consulta a regra de cobertura pela API (MCP), a API faz a conta, e a resposta volta com `15 contra CA 20: erra` e a citação da p. 198. Avaliação com 10 jogadas com gabarito, em ritmo de mesa ([`results/agentes_eval.md`](results/agentes_eval.md)):
+
+| Estrato | n | resultado certo | conta certa | ajuste com fonte | mediana | p95 |
+|---|---|---|---|---|---|---|
+| **Geral** | 10 | **100%** | **100%** | **100%** | 4,9 s | 7,5 s |
+| Cobertura | 3 | 100% | 100% | 100% | 5,7 s | 7,5 s |
+| 20 e 1 naturais | 2 | 100% | - | - | 4,1 s | 4,9 s |
+| Testes | 2 | 100% | 100% | - | 4,1 s | 4,9 s |
+| Vantagem / desvantagem | 2 | 100% | 100% | - | 4,6 s | 5,5 s |
+| Adversarial | 1 | 100% | 100% | - | 4,4 s | 4,4 s |
+
+Decisões que mais pesaram, todas medidas:
+
+- **A conta é código, não LLM.** O agente decide o que se aplica; a ferramenta `calcular_jogada` soma, ajusta a CA e trata 20 e 1 naturais.
+- **O agente usa ferramentas MCP, não um terminal.** Ele só enxerga duas ferramentas, sem acesso a comandos no computador, e nunca vê as notas secretas do Mestre.
+- **Modelo do agente.** Com o Gemini 3.5 Flash a mesma jogada passou de 5 minutos (sobrecarga do provedor); com o Flash-Lite e raciocínio baixo, 6,4 s com a mesma resposta.
+- **Aquecimento e cache.** A 1ª consulta após subir a API caiu de 50,8 s para 1,4 s; uma regra já respondida volta em 0 s, sem gastar cota.
+
+**Falhas, derrubando cada processo de propósito:** Hermes fora → modo degradado com a regra em 0,9 s; Hermes e API fora → 503 com `Retry-After` em 0,6 s. **Falha encontrada:** com a API fora, o agente respondia `indeterminado` mas preenchia total, CA e uma citação de memória. A correção: a API guarda o rastro de cada jogada e o n8n confere a saída do agente contra ele antes de responder; o que não veio do sistema é removido. Limites: são só 10 jogadas; o plano grátis do Flash-Lite (15 requisições/min, ~4 por jogada) limita a ~3 jogadas por minuto; e uma jogada repetida no webhook roda o agente de novo (a idempotência vale na API).
+
 ## Direitos autorais
 
 O Livro do Jogador é material protegido. O PDF, os trechos extraídos e os índices ficam fora do Git (`.gitignore`). O repositório contém apenas código, perguntas de teste próprias e métricas. Para uma demonstração pública, a fonte prevista é o SRD 5.1, sob licença CC-BY-4.0.
@@ -193,7 +240,7 @@ O Livro do Jogador é material protegido. O PDF, os trechos extraídos e os índ
 | Etapa | Entrega |
 |---|---|
 | Visão (mesa) | medir a leitura de dados com fotos reais e gabarito |
-| Agentes | n8n como gatilho, agente Hermes local com skill de domínio e o assistente via API, com diagrama e comportamento sob falha |
+| Agentes | modelo local para o Hermes (sem limite de cota por minuto) e idempotência também no webhook do n8n |
 | Adaptação | dataset sintético gerado pelo Gemini, SLM com LoRA na RTX 5070 e comparação de qualidade, latência e custo |
 | Avaliação | LLM-juiz, traços com id de correlação, latência p95 e casos adversariais |
 | Produção | FastAPI + WebSocket, Docker, Hugging Face Spaces e custo por mil consultas |
