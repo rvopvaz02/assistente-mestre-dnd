@@ -112,13 +112,16 @@ Nas mesmas 10 jogadas da avaliação local, agora sobre o SRD ([`results/agentes
 | Resultado certo | 100% | **100%** |
 | Conta certa | 100% | **100%** |
 | Ajuste com fonte | 100% | **100%** |
-| Mediana / p95 | 4,9 s / 7,5 s | **2,7 s** / 11,3 s |
+| Mediana / p95 | 4,9 s / 7,5 s | **2,6 s** / 5,4 s |
+| Tokens por jogada (entrada / saída) | ~26 mil / - | **~4.300 / ~245** |
+| US$ por jogada (Flash-Lite pago) | 0,0087 | **0,0019** |
 
 **Falha encontrada:** a 1ª rodada deu 8/10. Nos dois testes de resistência e de habilidade sem condição de
 regra, o modelo fez a conta de cabeça e não chamou `calcular_jogada`. A verificação pegou os dois: marcou
 `indeterminado` e apagou o total, sem deixar passar número que não veio do sistema. A correção é um lembrete,
-uma vez só, quando o agente tenta terminar sem calcular (com teste). O p95 de 11,3 s é a jogada com vantagem,
-que gastou mais voltas.
+uma vez só, quando o agente tenta terminar sem calcular (com teste). A tabela é da 2ª rodada depois da
+correção; a 1ª também deu 10/10 (mediana 2,7 s, p95 11,3 s numa jogada com vantagem que gastou mais voltas).
+O agente embutido sai 4,6 vezes mais barato por não carregar o prompt fixo do Hermes (~6.400 tokens por chamada).
 
 ### Voz em CPU
 
@@ -130,6 +133,17 @@ navegador grava (webm/opus) foi testado de ponta a ponta.
 **Falha encontrada antes de publicar:** instalando só as dependências da imagem num ambiente limpo, veio o
 `av` 19, que removeu um argumento usado pelo faster-whisper 1.2.1. Todo áudio daria erro na nuvem, e no PC não
 aparecia porque o `uv.lock` fixa o `av` 15.1.0. A versão foi fixada em `deploy/requirements-publico.txt`.
+
+### Medido na URL pública (v1.1, 4 vCPUs e 8 GiB)
+
+| O quê | Resultado |
+|---|---|
+| Voz: 3 amostras de 7,2 a 8,3 s | transcritas em 9,4 a 11,7 s de ponta a ponta; as três certas ("Tiefling", "rajada mística", "CA do Lich é 21") |
+| Pergunta nova | 6,4 s (era 7,8 s com 2 vCPUs): meia-cobertura +2, Cover, p. 179 |
+| Jogada (três quartos de cobertura) | 5,8 s: 15 contra CA 20, erro, com a fonte Cover, p. 179, conferida pelo rastro |
+| Foto da mesa | 1,7 s; num desenho com "17" num hexágono, não inventou dado: lista vazia e a observação de que não é uma mesa real |
+| MCP | lista as duas ferramentas |
+| `/v1/rastro`, `/v1/jogada/verificar` | 404 |
 
 ## Medido na URL pública (v1.0)
 
@@ -176,6 +190,21 @@ US$ 2,50 por milhão de tokens de entrada e de saída).
 Dentro das cotas gratuitas a demonstração não custa nada: a cota mensal do Cloud Run (180 mil vCPU-segundos)
 cobre ~11,5 mil perguntas novas por mês, e o plano grátis do Gemini cobre o teto diário de 300. A estimativa
 anterior, feita com a latência do PC (~3 s), dava US$ 0,56 por mil; a medida real corrigiu o número.
+
+### Custo da v1.1 (4 vCPUs e 8 GiB)
+
+A máquina maior custa US$ 0,000116 por segundo de requisição (4 × 0,000024 + 8 × 0,0000025), contra
+US$ 0,000053 na v1.0. Com os tempos medidos na nuvem:
+
+| Por mil | Cloud Run | Gemini | Total |
+|---|---|---|---|
+| Perguntas novas (6,4 s; 858 + 34 tokens) | US$ 0,74 | US$ 0,34 | **≈ US$ 1,08** |
+| Transcrições (~10 s; sem LLM) | US$ 1,16 | - | **≈ US$ 1,16** |
+| Jogadas (5,8 s; ~4.300 + 245 tokens) | US$ 0,67 | US$ 1,90 | **≈ US$ 2,57** |
+| Perguntas repetidas (cache, ~0,5 s) | US$ 0,06 | - | ≈ US$ 0,06 |
+
+A cota mensal gratuita do Cloud Run (180 mil vCPU-segundos) cobre ~7 mil perguntas novas por mês nessa máquina.
+Sem uso, nada roda e nada é cobrado (`--min-instances 0`).
 
 ## Como publicar de novo
 

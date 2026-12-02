@@ -120,6 +120,8 @@ class AgenteJogada:
             return {"status": "erro", "mensagem": "pergunta vazia"}
         try:
             out = self.servico.perguntar(pergunta, "jogadores", rid)
+            for k in ("entrada", "saida"):
+                self._tokens[k] += (out.get("tokens") or {}).get(k, 0) or 0
         except Exception as e:  # noqa: BLE001 — o agente registra o erro e marca indeterminado
             from mestre.api.mcp_server import erro_estruturado
 
@@ -148,9 +150,13 @@ class AgenteJogada:
             system_instruction=SISTEMA, temperature=0.0, tools=[_ferramentas()],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True))
         consultas, chamadas, final, lembrou = 0, [], "", False
+        self._tokens = {"entrada": 0, "saida": 0}  # modelo do agente + consultas ao RAG (custo da jogada)
         for _ in range(MAX_VOLTAS):
             self.antes()
             resp = self.llm.generate_raw(contents, cfg)
+            uso = getattr(resp, "usage_metadata", None)
+            self._tokens["entrada"] += getattr(uso, "prompt_token_count", 0) or 0
+            self._tokens["saida"] += getattr(uso, "candidates_token_count", 0) or 0
             pedidos = list(resp.function_calls or [])
             if not pedidos:
                 final = resp.text or ""
@@ -191,4 +197,4 @@ class AgenteJogada:
         log.info("rid=%s agente consultas=%d chamadas=%d resultado=%s confere=%s", rid, consultas, len(chamadas),
                  v["jogada"].get("resultado"), v["verificacao"].get("confere"))
         return {"request_id": rid, "status": "ok", "modo": "agente_embutido", **v,
-                "ferramentas": chamadas, "latencia_s": round(time.perf_counter() - t0, 3)}
+                "ferramentas": chamadas, "tokens": dict(self._tokens), "latencia_s": round(time.perf_counter() - t0, 3)}
