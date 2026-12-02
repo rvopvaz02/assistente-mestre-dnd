@@ -56,6 +56,12 @@ class JogadaIn(BaseModel):
     modo: Literal["normal", "vantagem", "desvantagem"] = "normal"
 
 
+class ResolverIn(BaseModel):
+    """Mesma entrada do webhook do n8n: narração da jogada e, opcionalmente, a leitura da foto da mesa."""
+    texto: str = Field(min_length=3, max_length=500)
+    rolagem: dict | None = Field(None, description='ex.: {"dados": [{"tipo": "d20", "valor": 14}]} (de /v1/mesa)')
+
+
 class VerificarIn(BaseModel):
     request_id: str = Field(min_length=1, max_length=100)
     jogada: dict

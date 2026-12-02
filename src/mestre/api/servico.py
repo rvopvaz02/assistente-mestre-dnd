@@ -10,9 +10,11 @@ import hashlib
 import json
 import re
 import sqlite3
+import tempfile
 import threading
 import time
 import unicodedata
+from contextlib import contextmanager
 from functools import cached_property
 from pathlib import Path
 
@@ -161,3 +163,51 @@ class Servico:
         r = calcular_jogada(acao, dados_d20, alvo, bonus, ajustes_alvo, modo).to_dict()
         self.rastro.calculo(rid, r)
         return {"request_id": rid, **r}
+
+    def transcrever(self, data: bytes, sufixo: str, rid: str, max_s: float | None = None) -> dict:
+        """Whisper com o prompt de vocabulário do jogo (o mesmo avaliado no WER). `max_s` recusa áudio longo
+        ANTES de transcrever: decodificar é barato, transcrever em CPU não."""
+        from mestre.asr.vocab import build_prompt, load_terms
+
+        with _arquivo_temp(data, sufixo or ".wav") as path:
+            if max_s is not None:
+                from faster_whisper.audio import decode_audio
+
+                dur = len(decode_audio(str(path))) / 16000
+                if dur > max_s:
+                    raise EntradaInvalida(f"Áudio de {dur:.0f} s; o limite é {max_s:.0f} s.")
+            t = self.comp.transcriber.transcribe(path, prompt=build_prompt(load_terms(config.VOCAB_TERMS)))
+        return {"request_id": rid, "status": "ok", "texto": t.text, "duracao_audio_s": round(t.seconds_audio, 2),
+                "latencia_s": round(t.seconds_processing, 3), "dispositivo": t.device}
+
+    def ler_mesa(self, data: bytes, sufixo: str, rid: str) -> dict:
+        """Foto da mesa -> dados rolados, miniaturas e mapa (LLM com visão)."""
+        from mestre.vision.table import read_table
+
+        with _arquivo_temp(data, sufixo or ".jpg") as path:
+            r = read_table(path, self.comp.vision_llm)
+        dados = [{k: d.get(k) for k in ("tipo", "valor", "cor", "confianca")} for d in r.leitura.get("dados") or []]
+        return {"request_id": rid, "status": "ok", "dados": dados, "soma": sum(d["valor"] or 0 for d in dados),
+                "miniaturas": r.leitura.get("miniaturas") or [], "mapa": r.leitura.get("mapa") or {},
+                "observacoes": r.leitura.get("observacoes") or "", "latencia_s": round(r.latencia_s, 3)}
+
+    def resolver_jogada(self, texto: str, rolagem: dict | None, rid: str, antes_de_chamar=None) -> dict:
+        """Agente embutido (mesmo contrato do fluxo n8n + Hermes). Ver mestre/regras/agente.py."""
+        from mestre.regras.agente import AgenteJogada
+
+        return AgenteJogada(self, self.comp.llm, antes_de_chamar).resolver(texto, rolagem, rid)
+
+
+class EntradaInvalida(ValueError):
+    """Entrada recusada antes de gastar processamento (ex.: áudio longo demais)."""
+
+
+@contextmanager
+def _arquivo_temp(data: bytes, sufixo: str):
+    f = tempfile.NamedTemporaryFile(delete=False, suffix=sufixo)
+    try:
+        f.write(data)
+        f.close()
+        yield Path(f.name)
+    finally:
+        Path(f.name).unlink(missing_ok=True)

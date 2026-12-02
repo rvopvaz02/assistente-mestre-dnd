@@ -1,8 +1,9 @@
-# A imagem pública leva só src/, o corpus do SRD processado e o glossário (ver Dockerfile).
+# A imagem pública leva só src/, o corpus do SRD processado, o glossário e a lista de termos do Whisper (ver Dockerfile).
 # Tudo o mais fica de fora, principalmente o Livro do Jogador e seus índices.
 *
 !src/
 !deploy/requirements-publico.txt
 !data/processed/chunks_srd.jsonl
 !data/vocab/glossario_pt_en.csv
+!data/vocab/termos_dnd.txt
 **/__pycache__

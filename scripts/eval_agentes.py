@@ -11,6 +11,8 @@ Métricas
 Por estrato (cobertura, natural, teste, vantagem, adversarial).
 
 Uso:  uv run python scripts/eval_agentes.py [--url http://127.0.0.1:5678/webhook/jogada] [--ids j01,j03] [--intervalo 16]
+Agente embutido (versão pública, SRD):
+      uv run python scripts/eval_agentes.py --url http://127.0.0.1:8080/v1/jogada/resolver --saida agentes_eval_embutido
 Cada jogada gasta chamadas do LLM do agente; com a cota grátis do Gemini, rode por partes com --ids.
 """
 
@@ -50,6 +52,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://127.0.0.1:5678/webhook/jogada")
     ap.add_argument("--ids", default="")
+    ap.add_argument("--saida", default="agentes_eval", help="nome dos arquivos em results/")
     # O plano grátis do Flash-Lite aceita 15 requisições/min e cada jogada usa ~4: sem intervalo, a partir da
     # 4ª jogada seguida o Gemini devolve 429 e a latência medida passa a ser a da fila, não a do sistema.
     ap.add_argument("--intervalo", type=float, default=16.0, help="segundos entre jogadas (ritmo de mesa)")
@@ -84,7 +87,7 @@ def main() -> None:
         return {"n": len(rs), "resultado_ok": round(sum(x["resultado_ok"] for x in rs) / len(rs), 3),
                 "conta_ok": round(sum(conta) / len(conta), 3) if conta else None,
                 "com_fonte": round(sum(fonte) / len(fonte), 3) if fonte else None,
-                "modo_agente": sum(x["modo"] == "agente" for x in rs),
+                "modo_agente": sum(x["modo"] in ("agente", "agente_embutido") for x in rs),
                 "lat_mediana_s": round(statistics.median(lat), 2), "lat_p95_s": round(p95(lat), 2)}
 
     por = defaultdict(list)
@@ -92,7 +95,7 @@ def main() -> None:
         por[x["estrato"]].append(x)
     resumo = {"geral": agg(linhas), **{k: agg(v) for k, v in sorted(por.items())}}
     config.RESULTS_DIR.mkdir(exist_ok=True)
-    (config.RESULTS_DIR / "agentes_eval.json").write_text(
+    (config.RESULTS_DIR / f"{a.saida}.json").write_text(
         json.dumps({"resumo": resumo, "jogadas": linhas}, ensure_ascii=False, indent=2), encoding="utf-8")
     md = ["| Estrato | n | resultado certo | conta certa | ajuste com fonte | modo agente | mediana | p95 |",
           "|---|---|---|---|---|---|---|---|"]
@@ -100,7 +103,7 @@ def main() -> None:
     for k, v in resumo.items():
         md.append(f"| {k} | {v['n']} | {fmt(v['resultado_ok'])} | {fmt(v['conta_ok'])} | {fmt(v['com_fonte'])} | "
                   f"{v['modo_agente']} | {v['lat_mediana_s']} s | {v['lat_p95_s']} s |")
-    (config.RESULTS_DIR / "agentes_eval.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    (config.RESULTS_DIR / f"{a.saida}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
 
 

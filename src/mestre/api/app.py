@@ -11,7 +11,6 @@ import asyncio
 import json
 import logging
 import os
-import tempfile
 import threading
 import time
 import uuid
@@ -20,12 +19,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from mestre import __version__, config
-from mestre.api.contrato import Dado, Erro, JogadaIn, VerificarIn, MesaOut, PerguntaIn, PerguntaOut, Saude, TranscricaoOut
+from mestre.api.contrato import Erro, JogadaIn, MesaOut, PerguntaIn, PerguntaOut, ResolverIn, Saude, TranscricaoOut, VerificarIn
 from mestre.api.idempotencia import IdempotencyStore
 from mestre.api.mcp_server import criar_mcp
+from mestre.api.pagina import pagina
 from mestre.api.servico import Servico
 from mcp.server.transport_security import TransportSecuritySettings
 
@@ -98,8 +98,12 @@ def _error(rid: str, http: int, codigo: str, msg: str, retry: bool) -> JSONRespo
 def _classify(rid: str, e: Exception) -> JSONResponse:
     from mestre.llm import QuotaExhausted
 
+    from mestre.api.servico import EntradaInvalida
+
     if isinstance(e, QuotaExhausted):
         return _error(rid, 503, "cota_llm_esgotada", "Cota diária do LLM esgotada.", True)
+    if isinstance(e, EntradaInvalida):
+        return _error(rid, 422, "entrada_invalida", str(e), False)
     name = type(e).__name__
     if "APIError" in name or "ServerError" in name or "ClientError" in name:
         return _error(rid, 502, "llm_indisponivel", f"Falha no provedor de LLM: {e}"[:300], True)
@@ -195,51 +199,34 @@ def jogada_verificar(body: VerificarIn, request: Request):
     return verificar_jogada(body.jogada, rastro.ver(body.request_id))
 
 
-def _save_upload(data: bytes, suffix: str) -> Path:
-    f = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
-    f.write(data)
-    f.close()
-    return Path(f.name)
-
-
 @app.post("/v1/transcrever", response_model=TranscricaoOut)
 async def transcrever(request: Request, audio: UploadFile = File(...)):
     data = await audio.read()
-
-    def run() -> dict:
-        from mestre.asr.vocab import build_prompt, load_terms
-
-        path = _save_upload(data, Path(audio.filename or "a.wav").suffix or ".wav")
-        try:
-            t = request.app.state.comp.transcriber.transcribe(path, prompt=build_prompt(load_terms(config.VOCAB_TERMS)))
-        finally:
-            path.unlink(missing_ok=True)
-        return TranscricaoOut(request_id=request.state.rid, status="ok", texto=t.text,
-                              duracao_audio_s=round(t.seconds_audio, 2), latencia_s=round(t.seconds_processing, 3),
-                              dispositivo=t.device).model_dump()
-
-    return await _idempotent(request, IdempotencyStore.body_hash(data), run)
+    sufixo = Path(audio.filename or "a.wav").suffix or ".wav"
+    return await _idempotent(request, IdempotencyStore.body_hash(data),
+                             lambda: request.app.state.servico.transcrever(data, sufixo, request.state.rid))
 
 
 @app.post("/v1/mesa", response_model=MesaOut)
 async def mesa(request: Request, foto: UploadFile = File(...), contexto: str = Form("")):
     data = await foto.read()
+    sufixo = Path(foto.filename or "f.jpg").suffix or ".jpg"
+    return await _idempotent(request, IdempotencyStore.body_hash(data + contexto.encode()),
+                             lambda: request.app.state.servico.ler_mesa(data, sufixo, request.state.rid))
 
-    def run() -> dict:
-        from mestre.vision.table import read_table
 
-        path = _save_upload(data, Path(foto.filename or "f.jpg").suffix or ".jpg")
-        try:
-            r = read_table(path, request.app.state.comp.vision_llm)
-        finally:
-            path.unlink(missing_ok=True)
-        dados = [Dado(**{k: d.get(k) for k in ("tipo", "valor", "cor", "confianca")}) for d in r.leitura.get("dados") or []]
-        return MesaOut(request_id=request.state.rid, status="ok", dados=dados,
-                       soma=sum(d.valor or 0 for d in dados), miniaturas=r.leitura.get("miniaturas") or [],
-                       mapa=r.leitura.get("mapa") or {}, observacoes=r.leitura.get("observacoes") or "",
-                       latencia_s=round(r.latencia_s, 3)).model_dump()
+@app.post("/v1/jogada/resolver")
+async def jogada_resolver(body: ResolverIn, request: Request):
+    """Agente embutido: o mesmo contrato do webhook do n8n (Hermes + verificação), sem os dois programas."""
+    rid = request.state.rid
+    return await _idempotent(request, IdempotencyStore.body_hash(body.model_dump_json().encode()),
+                             lambda: request.app.state.servico.resolver_jogada(body.texto, body.rolagem, rid))
 
-    return await _idempotent(request, IdempotencyStore.body_hash(data + contexto.encode()), run)
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def pagina_inicial():
+    """Página de teste: gravar pela voz, foto da mesa, pergunta de regra e jogada."""
+    return pagina(publica=False)
 
 
 # MCP por último: o Mount("/") casa qualquer caminho, então as rotas acima precisam vir antes.

@@ -8,7 +8,7 @@
 Trabalho apresentado ao curso [BI MASTER](https://ica.puc-rio.ai/bi-master) como pré-requisito para conclusão de curso e obtenção de crédito na disciplina "Projetos de Sistemas Inteligentes de Apoio à Decisão".
 
 - [Link para o código](https://github.com/rvopvaz02/assistente-mestre-dnd).
-- **Demonstração pública:** [assistente-mestre-dnd-652909036245.us-central1.run.app](https://assistente-mestre-dnd-652909036245.us-central1.run.app) (regras do SRD 5.2.1, ver [`docs/producao.md`](docs/producao.md)).
+- **Demonstração pública:** [assistente-mestre-dnd-652909036245.us-central1.run.app](https://assistente-mestre-dnd-652909036245.us-central1.run.app) (voz, foto da mesa, regras do SRD 5.2.1 e jogadas; ver [`docs/producao.md`](docs/producao.md)).
 
 ---
 
@@ -89,6 +89,13 @@ uv run python scripts/eval_wer.py   # métricas de voz (precisa dos áudios em d
 uv run python scripts/eval_visao.py # texto extraído x texto + visão
 uv run python scripts/eval_mesa.py  # leitura de dados (precisa das fotos em data/mesa/)
 uv run pytest                       # testes unitários
+```
+
+Página de teste com microfone, foto da mesa, pergunta e jogada (a mesma da versão pública):
+
+```bash
+uv run uvicorn mestre.api.app:app --port 8000     # abra http://localhost:8000 (Livro do Jogador, Whisper na GPU)
+MESTRE_CORPUS=srd uv run uvicorn mestre.api.publico:app --port 8080   # igual à nuvem: SRD e limites de uso
 ```
 
 Etapa de agentes, nativo no Windows, sem Docker e sem administrador (detalhes em [`docs/agentes.md`](docs/agentes.md)):
@@ -256,14 +263,17 @@ Dois testes novos:
 
 ### Produção: a versão pública
 
-A versão pública está em **https://assistente-mestre-dnd-652909036245.us-central1.run.app**: uma página em português onde se pergunta uma regra e se recebe a resposta com a página citada, ou a abstenção. Ela roda no Google Cloud Run, só com CPU, e cada push na branch `producao` reconstrói e publica sozinho. Detalhes em [`docs/producao.md`](docs/producao.md).
+A versão pública está em **https://assistente-mestre-dnd-652909036245.us-central1.run.app**: uma página em português com tudo o que a versão local tem. Dá para **gravar a pergunta pelo microfone** (Whisper), mandar a **foto da mesa** para ler os dados, perguntar uma regra e receber a resposta com a página citada (ou a abstenção), e **resolver uma jogada** narrada, com a conta feita por código e conferida. A resposta pode ser lida em voz alta. Há também o servidor **MCP** com as mesmas duas ferramentas. Ela roda no Google Cloud Run, só com CPU, e cada push na branch `producao` reconstrói e publica sozinho. Detalhes em [`docs/producao.md`](docs/producao.md).
+
+- **Voz na nuvem (v1.1):** o mesmo Whisper `large-v3-turbo` avaliado no TCC, em int8 na CPU. O áudio é transcrito no próprio servidor e apagado; não vai para terceiros. No PC, só com CPU, uma frase de 7 s levou ~9,6 s.
+- **Agente embutido (v1.1):** local, a jogada passa por n8n → Hermes → API; na nuvem seriam três serviços e um banco. O mesmo contrato roda dentro da API ([`src/mestre/regras/agente.py`](src/mestre/regras/agente.py)), com as mesmas instruções, as mesmas duas ferramentas e a mesma verificação pelo rastro. Nas mesmas 10 jogadas, sobre o SRD: **10/10** de resultado e conta, 100% dos ajustes com fonte, mediana de **2,7 s** ([`results/agentes_eval_embutido.md`](results/agentes_eval_embutido.md)). **Falha encontrada:** na 1ª rodada deu 8/10, porque nos testes sem condição de regra o modelo fazia a conta de cabeça e pulava a ferramenta. A verificação pegou os dois casos e marcou `indeterminado`, sem número inventado. Correção: um lembrete, uma vez só, quando o agente tenta terminar sem calcular.
 
 - **Corpus aberto:** o Livro do Jogador não pode ir para a internet; a versão pública usa o **SRD 5.2.1** (Wizards of the Coast, CC-BY-4.0), em inglês, com pergunta e resposta em português.
 - **Glossário PT→EN:** com pergunta em português e texto em inglês, o BM25 caiu para 8% de recall@5. Expandir a consulta com os termos oficiais em inglês ("meia-cobertura" → "half cover") levou a busca híbrida com reranker a **100%**.
 - **Sem GPU:** o reranker grande levava ~29 s por busca em 2 vCPUs; um multilíngue 5 vezes menor leva ~3 s, com o mesmo recall@5.
 - **Resultado em 30 perguntas novas:** **93,3%** de acerto (96,7% ajustado), 96,7% de abstenção certa, evidência citada em 100%.
-- **Proteções:** limite por pessoa (10/min, 60/dia), teto diário de chamadas ao Gemini, chave no Secret Manager, só as rotas de regra e de conta da jogada.
-- **Medido ao vivo:** ~7,8 s por pergunta nova, ~0,5 s pela repetida (cache), ~77 s na primeira depois de parado; limite por minuto barrando a 11ª pergunta.
+- **Proteções:** limite por pessoa (10 pedidos/min e 60/dia, somando todas as rotas e o MCP), teto diário de chamadas ao Gemini (cada volta do agente conta), áudio de até 30 s recusado antes de transcrever, uma transcrição por vez e chave no Secret Manager. O rastro das jogadas não é exposto, porque mostraria as perguntas de outras pessoas.
+- **Medido ao vivo (v1.0, 2 vCPU):** ~7,8 s por pergunta nova, ~0,5 s pela repetida (cache), ~77 s na primeira depois de parado; limite por minuto barrando a 11ª pergunta.
 - **Custo estimado:** ~**US$ 0,82 por mil consultas** fora das cotas gratuitas (US$ 0,41 de Cloud Run com a latência medida + US$ 0,40 de Gemini); dentro delas, zero.
 - **Falha encontrada na publicação:** o aquecimento em segundo plano e a 1ª pergunta carregavam o índice ao mesmo tempo, estourando a memória de 2 GiB e quebrando o ChromaDB (no PC isso nunca aparecia). Corrigido com trava no carregamento e aquecimento síncrono na subida; há teste de regressão.
 

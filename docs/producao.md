@@ -1,9 +1,10 @@
-# Produção: a versão pública (v1.0)
+# Produção: a versão pública (v1.0 e v1.1)
 
 URL pública: **https://assistente-mestre-dnd-652909036245.us-central1.run.app**
 
-A versão pública responde regras de D&D em português, com a página citada e abstenção quando a regra não está
-no material. Ela roda no Google Cloud Run, só com CPU, a partir da branch `producao` do GitHub: cada push
+A versão pública tem tudo o que a versão local tem: voz pelo microfone, foto da mesa, regras de D&D em
+português com a página citada (ou abstenção quando a regra não está no material), resolução de jogadas por um
+agente com a conta conferida e o servidor MCP. A v1.0 tinha só a pergunta de regra; a v1.1 trouxe o resto. Ela roda no Google Cloud Run, só com CPU, a partir da branch `producao` do GitHub: cada push
 reconstrói a imagem e publica uma revisão nova.
 
 ## O que mudou em relação à versão local
@@ -11,8 +12,9 @@ reconstrói a imagem e publica uma revisão nova.
 | | Versão local (TCC completo) | Versão pública |
 |---|---|---|
 | Corpus | Livro do Jogador em português (protegido) | **SRD 5.2.1** em inglês (CC-BY-4.0) |
-| Recursos | voz, regras, visão, agente (n8n + Hermes) | regras com citação e a conta da jogada |
-| Hardware | GPU RTX 5070 | 2 vCPUs, 2 GiB, sem GPU |
+| Recursos | voz, regras, visão, agente (n8n + Hermes), MCP | os mesmos; o agente roda **dentro da API** (v1.1) |
+| Hardware | GPU RTX 5070 | sem GPU: 2 vCPUs e 2 GiB na v1.0; **4 vCPUs e 8 GiB** na v1.1 (Whisper) |
+| Voz | Whisper `large-v3-turbo` na GPU (float16) | o mesmo modelo, em int8 na CPU |
 | Reranker | `bge-reranker-v2-m3` (568M) | `mmarco-mMiniLMv2-L12` (118M) |
 | Consulta | híbrida | híbrida + **glossário PT→EN** |
 
@@ -79,14 +81,57 @@ A chave do Gemini é do autor; a URL é pública. Por isso ([`src/mestre/api/pub
 
 | Proteção | Como |
 |---|---|
-| Uso por pessoa | 10 perguntas por minuto e 60 por dia, por IP |
-| Teto global | 300 chamadas ao Gemini por dia; respostas do cache não contam |
-| Tamanho | pergunta com até 300 caracteres |
-| Superfície mínima | só pergunta de regra (sempre como "jogadores") e a conta da jogada; sem MCP, voz, foto, rastro |
+| Uso por pessoa | 10 pedidos por minuto e 60 por dia, por IP, somando todas as rotas |
+| Teto global | 300 chamadas ao Gemini por dia, contadas dentro do serviço (valem para REST, MCP e cada volta do agente); respostas do cache não contam |
+| Tamanho | pergunta com até 300 caracteres; áudio de até 30 s (recusado antes de transcrever) e 5 MB; foto de até 8 MB |
+| CPU | uma transcrição por vez: duas ao mesmo tempo deixariam as duas lentas |
+| Privacidade | o áudio é transcrito no próprio servidor e apagado; só o texto e as fotos vão ao Gemini (avisado na página) |
+| Superfície | sempre como "jogadores"; o MCP conta no mesmo limite por pessoa e só aceita o Host da demonstração; o rastro das jogadas (`/v1/rastro`) não é exposto, porque mostraria as perguntas de outras pessoas |
 | Chave | no Secret Manager, lida pela conta de serviço com o papel *Secret Accessor* só nesse segredo |
 | Custo | `--max-instances 1` e `--min-instances 0`: sem uso, nada roda |
 
-## Medido na URL pública
+## v1.1: voz, foto, agente e MCP na nuvem
+
+A página ganhou o botão **🎙️ Gravar** (o navegador grava pelo microfone e manda para `/v1/transcrever`), o
+**📷 Foto da mesa** (`/v1/mesa`; um d20 lido na foto vira a rolagem da jogada e vale mais que o número falado),
+a aba **Resolver jogada** (`/v1/jogada/resolver`) e a opção de ler a resposta em voz alta (síntese do próprio
+navegador, sem custo de servidor). A mesma página é servida pela API local, em `http://localhost:8000`.
+
+### Agente embutido em vez de n8n + Hermes
+
+Local, a jogada passa por três programas. Na nuvem isso seriam três serviços e um banco para o n8n: mais
+custo, mais pontos de falha. O mesmo contrato roda dentro da API ([`src/mestre/regras/agente.py`](../src/mestre/regras/agente.py)):
+as instruções da skill `resolver-jogada`, as mesmas duas ferramentas (o mesmo código de `Servico.perguntar` e
+`Servico.calcular`, registrado no mesmo rastro) e a mesma verificação determinística que o n8n faz antes de
+responder. O laço de ferramentas é manual, para impor os limites da skill (4 consultas, 8 voltas).
+
+Nas mesmas 10 jogadas da avaliação local, agora sobre o SRD ([`results/agentes_eval_embutido.md`](../results/agentes_eval_embutido.md)):
+
+| | n8n + Hermes (Livro do Jogador, local) | Agente embutido (SRD) |
+|---|---|---|
+| Resultado certo | 100% | **100%** |
+| Conta certa | 100% | **100%** |
+| Ajuste com fonte | 100% | **100%** |
+| Mediana / p95 | 4,9 s / 7,5 s | **2,7 s** / 11,3 s |
+
+**Falha encontrada:** a 1ª rodada deu 8/10. Nos dois testes de resistência e de habilidade sem condição de
+regra, o modelo fez a conta de cabeça e não chamou `calcular_jogada`. A verificação pegou os dois: marcou
+`indeterminado` e apagou o total, sem deixar passar número que não veio do sistema. A correção é um lembrete,
+uma vez só, quando o agente tenta terminar sem calcular (com teste). O p95 de 11,3 s é a jogada com vantagem,
+que gastou mais voltas.
+
+### Voz em CPU
+
+O mesmo Whisper `large-v3-turbo` do TCC (WER de 6,6% com o prompt de vocabulário), em int8 na CPU. No PC, só
+com CPU, uma frase de 7,2 s levou 9,6 s para transcrever, e a transcrição saiu certa. Com o Whisper carregado, o
+processo usa ~3,3 GB (pico de 4,3 GB na carga), por isso a máquina passou para 4 vCPUs e 8 GiB. O formato que o
+navegador grava (webm/opus) foi testado de ponta a ponta.
+
+**Falha encontrada antes de publicar:** instalando só as dependências da imagem num ambiente limpo, veio o
+`av` 19, que removeu um argumento usado pelo faster-whisper 1.2.1. Todo áudio daria erro na nuvem, e no PC não
+aparecia porque o `uv.lock` fixa o `av` 15.1.0. A versão foi fixada em `deploy/requirements-publico.txt`.
+
+## Medido na URL pública (v1.0)
 
 | O quê | Resultado |
 |---|---|

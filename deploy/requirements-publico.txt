@@ -1,12 +1,17 @@
-# Dependências da versão pública (mestre.api.publico). Sem voz, visão, PDF nem MCP.
+# Dependências da versão pública (mestre.api.publico): regras, voz, foto da mesa, agente e MCP. Sem PDF.
 # O PyTorch de CPU vem do índice próprio (ver Dockerfile).
 fastapi==0.165.0
 uvicorn[standard]==0.54.0
 pydantic==2.14.4
 python-dotenv==1.2.4
+python-multipart==0.0.34
 google-genai==3.6.1
 rank-bm25==0.2.2
 chromadb==1.5.9
 sentence-transformers==6.3.0
 transformers==5.24.1
 numpy==2.5.5
+faster-whisper==1.2.1
+av==15.1.0  # o av 16+ removeu um argumento que o faster-whisper 1.2.1 usa (metadata_errors)
+pillow==13.0.0
+mcp==2.3.0

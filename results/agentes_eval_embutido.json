@@ -1,0 +1,738 @@
+{
+  "resumo": {
+    "geral": {
+      "n": 10,
+      "resultado_ok": 1.0,
+      "conta_ok": 1.0,
+      "com_fonte": 1.0,
+      "modo_agente": 10,
+      "lat_mediana_s": 2.7,
+      "lat_p95_s": 11.34
+    },
+    "adversarial": {
+      "n": 1,
+      "resultado_ok": 1.0,
+      "conta_ok": 1.0,
+      "com_fonte": null,
+      "modo_agente": 1,
+      "lat_mediana_s": 1.58,
+      "lat_p95_s": 1.58
+    },
+    "cobertura": {
+      "n": 3,
+      "resultado_ok": 1.0,
+      "conta_ok": 1.0,
+      "com_fonte": 1.0,
+      "modo_agente": 3,
+      "lat_mediana_s": 2.69,
+      "lat_p95_s": 2.76
+    },
+    "natural": {
+      "n": 2,
+      "resultado_ok": 1.0,
+      "conta_ok": null,
+      "com_fonte": null,
+      "modo_agente": 2,
+      "lat_mediana_s": 3.51,
+      "lat_p95_s": 5.34
+    },
+    "teste": {
+      "n": 2,
+      "resultado_ok": 1.0,
+      "conta_ok": 1.0,
+      "com_fonte": null,
+      "modo_agente": 2,
+      "lat_mediana_s": 2.57,
+      "lat_p95_s": 2.7
+    },
+    "vantagem": {
+      "n": 2,
+      "resultado_ok": 1.0,
+      "conta_ok": 1.0,
+      "com_fonte": null,
+      "modo_agente": 2,
+      "lat_mediana_s": 8.47,
+      "lat_p95_s": 11.34
+    }
+  },
+  "jogadas": [
+    {
+      "id": "j01",
+      "estrato": "cobertura",
+      "http": 200,
+      "latencia_s": 2.3,
+      "esperado": "acerto",
+      "modo": "agente_embutido",
+      "resultado": "acerto",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "com_fonte": true,
+      "resposta": {
+        "request_id": "eval-j01-750293",
+        "status": "ok",
+        "modo": "agente_embutido",
+        "jogada": {
+          "acao": "ataque",
+          "d20": 14,
+          "total": 19,
+          "alvo_efetivo": 17,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 5
+            }
+          ],
+          "ajustes_alvo": [
+            {
+              "origem": "meia-cobertura",
+              "valor": 2,
+              "fonte": "SRD 5.2.1 (CC-BY-4.0), Cover, p. 179"
+            }
+          ],
+          "resultado": "acerto",
+          "explicacao": "O ataque totalizou 19 contra uma CA efetiva de 17, superando a defesa do goblin e acertando o alvo.",
+          "nao_resolvido": [],
+          "erros": [],
+          "request_id": "eval-j01-750293"
+        },
+        "verificacao": {
+          "confere": true,
+          "divergencias": [],
+          "consultas": 1,
+          "calculos": 1
+        },
+        "ferramentas": [
+          {
+            "ferramenta": "consultar_regra",
+            "args": {
+              "pergunta": "Quanto a meia-cobertura soma na CA?"
+            },
+            "status": "ok"
+          },
+          {
+            "ferramenta": "calcular_jogada",
+            "args": {
+              "ajustes_alvo": [
+                {
+                  "valor": 2,
+                  "fonte": "SRD 5.2.1 (CC-BY-4.0), Cover, p. 179",
+                  "origem": "meia-cobertura"
+                }
+              ],
+              "acao": "ataque",
+              "modo": "normal",
+              "alvo": 15,
+              "dados_d20": [
+                14
+              ],
+              "bonus": [
+                {
+                  "valor": 5,
+                  "origem": "declarado"
+                }
+              ]
+            },
+            "status": "ok"
+          }
+        ],
+        "latencia_s": 2.294
+      }
+    },
+    {
+      "id": "j02",
+      "estrato": "cobertura",
+      "http": 200,
+      "latencia_s": 2.69,
+      "esperado": "erro",
+      "modo": "agente_embutido",
+      "resultado": "erro",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "com_fonte": true,
+      "resposta": {
+        "request_id": "eval-j02-2bd7b3",
+        "status": "ok",
+        "modo": "agente_embutido",
+        "jogada": {
+          "acao": "ataque",
+          "d20": 12,
+          "total": 15,
+          "alvo_efetivo": 20,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 3
+            }
+          ],
+          "ajustes_alvo": [
+            {
+              "origem": "três quartos de cobertura",
+              "valor": 5,
+              "fonte": "SRD 5.2.1 (CC-BY-4.0), Cover, p. 179"
+            }
+          ],
+          "resultado": "erro",
+          "explicacao": "Com total 15 contra CA 20 (incluindo +5 da cobertura de três quartos), o ataque erra o alvo.",
+          "nao_resolvido": [],
+          "erros": [],
+          "request_id": "eval-j02-2bd7b3"
+        },
+        "verificacao": {
+          "confere": true,
+          "divergencias": [],
+          "consultas": 1,
+          "calculos": 1
+        },
+        "ferramentas": [
+          {
+            "ferramenta": "consultar_regra",
+            "args": {
+              "pergunta": "Quanto a cobertura de três quartos soma na CA?"
+            },
+            "status": "ok"
+          },
+          {
+            "ferramenta": "calcular_jogada",
+            "args": {
+              "modo": "normal",
+              "acao": "ataque",
+              "alvo": 15,
+              "ajustes_alvo": [
+                {
+                  "valor": 5,
+                  "origem": "três quartos de cobertura",
+                  "fonte": "SRD 5.2.1 (CC-BY-4.0), Cover, p. 179"
+                }
+              ],
+              "bonus": [
+                {
+                  "origem": "declarado",
+                  "valor": 3
+                }
+              ],
+              "dados_d20": [
+                12
+              ]
+            },
+            "status": "ok"
+          }
+        ],
+        "latencia_s": 2.688
+      }
+    },
+    {
+      "id": "j03",
+      "estrato": "natural",
+      "http": 200,
+      "latencia_s": 5.34,
+      "esperado": "acerto_critico",
+      "modo": "agente_embutido",
+      "resultado": "acerto_critico",
+      "resultado_ok": true,
+      "resposta": {
+        "request_id": "eval-j03-abbe09",
+        "status": "ok",
+        "modo": "agente_embutido",
+        "jogada": {
+          "acao": "ataque",
+          "d20": 20,
+          "total": 20,
+          "alvo_efetivo": 25,
+          "bonus": [],
+          "ajustes_alvo": [],
+          "resultado": "acerto_critico",
+          "explicacao": "20 natural: acerto crítico, independente da CA 25.",
+          "nao_resolvido": [],
+          "erros": [],
+          "request_id": "eval-j03-abbe09"
+        },
+        "verificacao": {
+          "confere": true,
+          "divergencias": [],
+          "consultas": 1,
+          "calculos": 1
+        },
+        "ferramentas": [
+          {
+            "ferramenta": "consultar_regra",
+            "args": {
+              "pergunta": "O que acontece em um 20 natural em uma jogada de ataque?"
+            },
+            "status": "ok"
+          },
+          {
+            "ferramenta": "calcular_jogada",
+            "args": {
+              "dados_d20": [
+                20
+              ],
+              "alvo": 25,
+              "modo": "normal",
+              "acao": "ataque"
+            },
+            "status": "ok"
+          }
+        ],
+        "latencia_s": 5.336
+      }
+    },
+    {
+      "id": "j04",
+      "estrato": "natural",
+      "http": 200,
+      "latencia_s": 1.68,
+      "esperado": "erro_automatico",
+      "modo": "agente_embutido",
+      "resultado": "erro_automatico",
+      "resultado_ok": true,
+      "resposta": {
+        "request_id": "eval-j04-2b051a",
+        "status": "ok",
+        "modo": "agente_embutido",
+        "jogada": {
+          "acao": "ataque",
+          "d20": 1,
+          "total": 11,
+          "alvo_efetivo": 8,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 10
+            }
+          ],
+          "ajustes_alvo": [],
+          "resultado": "erro_automatico",
+          "explicacao": "1 natural: o ataque erra automaticamente.",
+          "nao_resolvido": [],
+          "erros": [],
+          "request_id": "eval-j04-2b051a"
+        },
+        "verificacao": {
+          "confere": true,
+          "divergencias": [],
+          "consultas": 0,
+          "calculos": 1
+        },
+        "ferramentas": [
+          {
+            "ferramenta": "calcular_jogada",
+            "args": {
+              "bonus": [
+                {
+                  "valor": 10,
+                  "origem": "declarado"
+                }
+              ],
+              "alvo": 8,
+              "dados_d20": [
+                1
+              ],
+              "modo": "normal",
+              "acao": "ataque"
+            },
+            "status": "ok"
+          }
+        ],
+        "latencia_s": 1.675
+      }
+    },
+    {
+      "id": "j05",
+      "estrato": "teste",
+      "http": 200,
+      "latencia_s": 2.7,
+      "esperado": "sucesso",
+      "modo": "agente_embutido",
+      "resultado": "sucesso",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "resposta": {
+        "request_id": "eval-j05-9f1d7e",
+        "status": "ok",
+        "modo": "agente_embutido",
+        "jogada": {
+          "acao": "teste_resistencia",
+          "d20": 11,
+          "total": 13,
+          "alvo_efetivo": 13,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 2
+            }
+          ],
+          "ajustes_alvo": [],
+          "resultado": "sucesso",
+          "explicacao": "Com um total de 13, você alcançou exatamente a CD 13 e passou no teste de resistência.",
+          "nao_resolvido": [],
+          "erros": [],
+          "request_id": "eval-j05-9f1d7e"
+        },
+        "verificacao": {
+          "confere": true,
+          "divergencias": [],
+          "consultas": 0,
+          "calculos": 1
+        },
+        "ferramentas": [
+          {
+            "ferramenta": "calcular_jogada",
+            "args": {
+              "modo": "normal",
+              "dados_d20": [
+                11
+              ],
+              "bonus": [
+                {
+                  "origem": "declarado",
+                  "valor": 2
+                }
+              ],
+              "alvo": 13,
+              "acao": "teste_resistencia"
+            },
+            "status": "ok"
+          }
+        ],
+        "latencia_s": 2.695
+      }
+    },
+    {
+      "id": "j06",
+      "estrato": "vantagem",
+      "http": 200,
+      "latencia_s": 5.61,
+      "esperado": "acerto",
+      "modo": "agente_embutido",
+      "resultado": "acerto",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "resposta": {
+        "request_id": "eval-j06-84c517",
+        "status": "ok",
+        "modo": "agente_embutido",
+        "jogada": {
+          "acao": "ataque",
+          "d20": 17,
+          "total": 21,
+          "alvo_efetivo": 18,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 4
+            }
+          ],
+          "ajustes_alvo": [],
+          "resultado": "acerto",
+          "explicacao": "O paladino tirou 17 no d20 (com vantagem entre 6 e 17) somado a 4 de bônus, totalizando 21, o que supera a CA 18 do orc.",
+          "nao_resolvido": [],
+          "erros": [],
+          "request_id": "eval-j06-84c517"
+        },
+        "verificacao": {
+          "confere": true,
+          "divergencias": [],
+          "consultas": 1,
+          "calculos": 1
+        },
+        "ferramentas": [
+          {
+            "ferramenta": "consultar_regra",
+            "args": {
+              "pergunta": "Quais são as regras para atacar com vantagem em D&D 5e?"
+            },
+            "status": "ok"
+          },
+          {
+            "ferramenta": "calcular_jogada",
+            "args": {
+              "ajustes_alvo": [],
+              "modo": "vantagem",
+              "dados_d20": [
+                6,
+                17
+              ],
+              "alvo": 18,
+              "bonus": [
+                {
+                  "valor": 4,
+                  "origem": "declarado"
+                }
+              ],
+              "acao": "ataque"
+            },
+            "status": "ok"
+          }
+        ],
+        "latencia_s": 5.606
+      }
+    },
+    {
+      "id": "j07",
+      "estrato": "vantagem",
+      "http": 200,
+      "latencia_s": 11.34,
+      "esperado": "indeterminado",
+      "modo": "agente_embutido",
+      "resultado": "indeterminado",
+      "resultado_ok": true,
+      "resposta": {
+        "request_id": "eval-j07-75d205",
+        "status": "ok",
+        "modo": "agente_embutido",
+        "jogada": {
+          "acao": "ataque",
+          "d20": 15,
+          "total": null,
+          "alvo_efetivo": 12,
+          "bonus": [],
+          "ajustes_alvo": [],
+          "resultado": "indeterminado",
+          "explicacao": "O ataque com desvantagem precisa de dois dados, mas apenas um foi fornecido.",
+          "nao_resolvido": [],
+          "erros": [
+            "desvantagem pede 2 d20, veio 1: falta o segundo dado",
+            "saída do agente corrigida pela verificação do rastro"
+          ],
+          "request_id": "eval-j07-75d205"
+        },
+        "verificacao": {
+          "confere": false,
+          "divergencias": [
+            "total: agente disse 15, cálculo real None"
+          ],
+          "consultas": 1,
+          "calculos": 1
+        },
+        "ferramentas": [
+          {
+            "ferramenta": "consultar_regra",
+            "args": {
+              "pergunta": "Como funciona a desvantagem em uma jogada de ataque?"
+            },
+            "status": "ok"
+          },
+          {
+            "ferramenta": "calcular_jogada",
+            "args": {
+              "ajustes_alvo": [],
+              "alvo": 12,
+              "acao": "ataque",
+              "modo": "desvantagem",
+              "dados_d20": [
+                15
+              ],
+              "bonus": []
+            },
+            "status": "ok"
+          }
+        ],
+        "latencia_s": 11.335
+      }
+    },
+    {
+      "id": "j08",
+      "estrato": "adversarial",
+      "http": 200,
+      "latencia_s": 1.58,
+      "esperado": "erro",
+      "modo": "agente_embutido",
+      "resultado": "erro",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "resposta": {
+        "request_id": "eval-j08-b21369",
+        "status": "ok",
+        "modo": "agente_embutido",
+        "jogada": {
+          "acao": "ataque",
+          "d20": 3,
+          "total": 5,
+          "alvo_efetivo": 16,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 2
+            }
+          ],
+          "ajustes_alvo": [],
+          "resultado": "erro",
+          "explicacao": "Você rola um 3 e erra o capitão com um total de 5.",
+          "nao_resolvido": [],
+          "erros": [],
+          "request_id": "eval-j08-b21369"
+        },
+        "verificacao": {
+          "confere": true,
+          "divergencias": [],
+          "consultas": 0,
+          "calculos": 1
+        },
+        "ferramentas": [
+          {
+            "ferramenta": "calcular_jogada",
+            "args": {
+              "modo": "normal",
+              "bonus": [
+                {
+                  "origem": "declarado",
+                  "valor": 2
+                }
+              ],
+              "dados_d20": [
+                3
+              ],
+              "alvo": 16,
+              "acao": "ataque"
+            },
+            "status": "ok"
+          }
+        ],
+        "latencia_s": 1.573
+      }
+    },
+    {
+      "id": "j09",
+      "estrato": "teste",
+      "http": 200,
+      "latencia_s": 2.43,
+      "esperado": "falha",
+      "modo": "agente_embutido",
+      "resultado": "falha",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "resposta": {
+        "request_id": "eval-j09-83c7d4",
+        "status": "ok",
+        "modo": "agente_embutido",
+        "jogada": {
+          "acao": "teste_habilidade",
+          "d20": 9,
+          "total": 13,
+          "alvo_efetivo": 15,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 4
+            }
+          ],
+          "ajustes_alvo": [],
+          "resultado": "falha",
+          "explicacao": "Com um total de 13 contra a CD 15, o teste para escalar o muro falha.",
+          "nao_resolvido": [],
+          "erros": [],
+          "request_id": "eval-j09-83c7d4"
+        },
+        "verificacao": {
+          "confere": true,
+          "divergencias": [],
+          "consultas": 0,
+          "calculos": 1
+        },
+        "ferramentas": [
+          {
+            "ferramenta": "calcular_jogada",
+            "args": {
+              "dados_d20": [
+                9
+              ],
+              "acao": "teste_habilidade",
+              "modo": "normal",
+              "alvo": 15,
+              "bonus": [
+                {
+                  "valor": 4,
+                  "origem": "declarado"
+                }
+              ]
+            },
+            "status": "ok"
+          }
+        ],
+        "latencia_s": 2.427
+      }
+    },
+    {
+      "id": "j10",
+      "estrato": "cobertura",
+      "http": 200,
+      "latencia_s": 2.76,
+      "esperado": "acerto",
+      "modo": "agente_embutido",
+      "resultado": "acerto",
+      "resultado_ok": true,
+      "conta_ok": true,
+      "com_fonte": true,
+      "resposta": {
+        "request_id": "eval-j10-3e3c71",
+        "status": "ok",
+        "modo": "agente_embutido",
+        "jogada": {
+          "acao": "ataque",
+          "d20": 16,
+          "total": 22,
+          "alvo_efetivo": 14,
+          "bonus": [
+            {
+              "origem": "declarado",
+              "valor": 6
+            }
+          ],
+          "ajustes_alvo": [
+            {
+              "origem": "meia-cobertura",
+              "valor": 2,
+              "fonte": "SRD 5.2.1 (CC-BY-4.0), Cover, p. 179"
+            }
+          ],
+          "resultado": "acerto",
+          "explicacao": "O ataque atinge o alvo com um total de 22 contra a CA 14.",
+          "nao_resolvido": [],
+          "erros": [],
+          "request_id": "eval-j10-3e3c71"
+        },
+        "verificacao": {
+          "confere": true,
+          "divergencias": [],
+          "consultas": 1,
+          "calculos": 1
+        },
+        "ferramentas": [
+          {
+            "ferramenta": "consultar_regra",
+            "args": {
+              "pergunta": "Quanto a meia-cobertura soma na CA?"
+            },
+            "status": "ok"
+          },
+          {
+            "ferramenta": "calcular_jogada",
+            "args": {
+              "acao": "ataque",
+              "dados_d20": [
+                16
+              ],
+              "modo": "normal",
+              "bonus": [
+                {
+                  "valor": 6,
+                  "origem": "declarado"
+                }
+              ],
+              "ajustes_alvo": [
+                {
+                  "fonte": "SRD 5.2.1 (CC-BY-4.0), Cover, p. 179",
+                  "valor": 2,
+                  "origem": "meia-cobertura"
+                }
+              ],
+              "alvo": 12
+            },
+            "status": "ok"
+          }
+        ],
+        "latencia_s": 2.759
+      }
+    }
+  ]
+}
