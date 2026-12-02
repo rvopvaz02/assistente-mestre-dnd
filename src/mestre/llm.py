@@ -59,6 +59,10 @@ class GeminiLLM:
             meta={"tentativas": self._last_attempts},
         )
 
+    def generate_raw(self, contents, cfg):
+        """Chamada crua (resposta completa do SDK), com a mesma repetição. Usada pelo agente com ferramentas."""
+        return self._call_with_retry(contents, cfg)
+
     def _call_with_retry(self, parts, cfg, attempts: int = 5, base_delay: float = 2.0):
         """Repete em 429 (cota) e 5xx (sobrecarga) com backoff exponencial; outros erros sobem na hora."""
         from google.genai import errors

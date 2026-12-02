@@ -41,7 +41,8 @@ def criar_mcp(get_servico: Callable) -> MCPServer:
     @mcp.tool(title="Consultar regra de D&D 5e",
               annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
     def consultar_regra(pergunta: str, request_id: str = "") -> dict[str, Any]:
-        """Consulta UMA regra no Livro do Jogador (RAG com citação e abstenção).
+        """Consulta UMA regra de D&D 5e no material indexado (RAG com citação e abstenção): o Livro do
+        Jogador na versão local, o SRD 5.2.1 na versão pública.
 
         Faça uma pergunta curta e objetiva por condição, ex.: "Quanto a meia-cobertura soma na CA?".
         Retorna status "ok" (resposta + fontes), "abstencao" (a regra não está no material: não aplique

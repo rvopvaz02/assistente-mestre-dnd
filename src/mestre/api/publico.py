@@ -1,18 +1,28 @@
-"""Versão pública do assistente (v1.0): regras do SRD 5.2.1 (CC-BY-4.0) com citação e abstenção.
+"""Versão pública do assistente: o mesmo que a versão local, sobre o SRD 5.2.1 (CC-BY-4.0).
 
 Rodar local:  MESTRE_CORPUS=srd uv run uvicorn mestre.api.publico:app --port 8080
-Em produção:  Dockerfile na raiz (Google Cloud Run).
+Em produção:  Dockerfile na raiz (Google Cloud Run, só CPU).
 
-O que fica de fora de propósito (e por quê):
+O que tem (igual à versão local):
+- Pergunta de regra com citação e abstenção (/v1/perguntar) e conta da jogada (/v1/jogada/calcular).
+- Voz: gravar pelo microfone na página -> /v1/transcrever, com o mesmo Whisper large-v3-turbo avaliado no TCC
+  (aqui em CPU, int8). O áudio é transcrito neste servidor e apagado em seguida; não vai para terceiros.
+- Foto da mesa (/v1/mesa): dados rolados lidos pelo Gemini com visão.
+- Resolver jogada (/v1/jogada/resolver): o agente com as mesmas ferramentas e a mesma verificação do fluxo
+  n8n + Hermes, embutido na API (ver mestre/regras/agente.py).
+- MCP (/mcp): as mesmas ferramentas consultar_regra e calcular_jogada, para qualquer agente.
+
+O que continua diferente (e por quê):
 - O Livro do Jogador: material protegido. A versão pública usa só o SRD 5.2.1, sob CC-BY-4.0.
-- MCP, transcrição de voz, foto da mesa e rastro: o agente (n8n + Hermes) roda local; voz e visão exigem GPU
-  e mandariam áudio/fotos de terceiros para o servidor. Aqui ficam só a pergunta de regra e a conta da jogada.
+- Rastro e verificação avulsa (/v1/rastro, /v1/jogada/verificar): são encanamento interno do agente, e o rastro
+  mostraria as perguntas de outras pessoas. A verificação roda dentro de /v1/jogada/resolver.
 - Perfil "mestre": a versão pública responde sempre como "jogadores".
 
 Proteções de uma URL aberta (a chave do Gemini é do autor):
-- Por pessoa (IP): no máximo LIMITE_MIN perguntas por minuto e LIMITE_DIA por dia.
-- Global: no máximo TETO_LLM_DIA chamadas ao LLM por dia. Respostas do cache não contam.
-- Pergunta com até 300 caracteres. No Cloud Run, uma instância só (os contadores ficam em memória).
+- Por pessoa (IP): no máximo LIMITE_MIN pedidos por minuto e LIMITE_DIA por dia, somando todas as rotas.
+- Global: no máximo TETO_LLM_DIA chamadas ao LLM por dia (cada volta do agente conta). O cache não conta.
+- Pergunta com até 300 caracteres; áudio de até MAX_AUDIO_S segundos; foto de até 8 MB; uma transcrição por vez.
+- No Cloud Run, uma instância só (os contadores ficam em memória).
 """
 
 from __future__ import annotations
@@ -27,14 +37,18 @@ from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse
+from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
 
 from mestre import __version__, config
-from mestre.api.contrato import Erro, JogadaIn
-from mestre.api.servico import RespostaCache, Servico
+from mestre.api.contrato import Erro, JogadaIn, ResolverIn
+from mestre.api.mcp_server import criar_mcp
+from mestre.api.pagina import pagina as montar_pagina
+from mestre.api.servico import EntradaInvalida, RespostaCache, Servico, impressao_digital
+from mestre.llm import QuotaExhausted
 
 log = logging.getLogger("mestre.publico")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -42,6 +56,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 LIMITE_MIN = int(os.getenv("LIMITE_MIN", "10"))
 LIMITE_DIA = int(os.getenv("LIMITE_DIA", "60"))
 TETO_LLM_DIA = int(os.getenv("TETO_LLM_DIA", "300"))
+MAX_AUDIO_S = int(os.getenv("MAX_AUDIO_S", "30"))
+MAX_AUDIO_BYTES = 5 * 1024 * 1024
+MAX_FOTO_BYTES = 8 * 1024 * 1024
 ATRIBUICAO = ('This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of '
               'the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the '
               'Creative Commons Attribution 4.0 International License, available at '
@@ -76,9 +93,9 @@ class Limitador:
             while fila and agora - fila[0] > 60:
                 fila.popleft()
             if len(fila) >= LIMITE_MIN:
-                return f"Limite de {LIMITE_MIN} perguntas por minuto. Espere um pouco."
+                return f"Limite de {LIMITE_MIN} pedidos por minuto. Espere um pouco."
             if self._dia[ip] >= LIMITE_DIA:
-                return f"Limite de {LIMITE_DIA} perguntas por dia nesta demonstração."
+                return f"Limite de {LIMITE_DIA} pedidos por dia nesta demonstração."
             fila.append(agora)
             self._dia[ip] += 1
         return None
@@ -97,23 +114,68 @@ class Limitador:
             return {"chamadas_llm_hoje": self._llm, "teto_llm_dia": TETO_LLM_DIA}
 
 
+class TetoDiario(QuotaExhausted):
+    """O teto diário de chamadas ao LLM da demonstração foi atingido."""
+
+
+class ServicoPublico(Servico):
+    """O mesmo Servico, com o teto diário dentro dele: vale para REST, MCP e o agente, sem depender da rota."""
+
+    def __init__(self, limites_fn, **kw):
+        super().__init__(**kw)
+        self._limites = limites_fn  # função, para os testes poderem trocar o Limitador
+
+    def reservar_llm(self) -> None:
+        if not self._limites().reservar_llm():
+            raise TetoDiario("A demonstração atingiu o limite diário de uso. Volte amanhã.")
+
+    def perguntar(self, pergunta: str, perfil: str, rid: str) -> dict:
+        if self.cache.get(RespostaCache.chave(pergunta, perfil, impressao_digital())) is None:
+            self.reservar_llm()
+        return super().perguntar(pergunta, perfil, rid)
+
+    def ler_mesa(self, data: bytes, sufixo: str, rid: str) -> dict:
+        self.reservar_llm()
+        return super().ler_mesa(data, sufixo, rid)
+
+    def resolver_jogada(self, texto, rolagem, rid, antes_de_chamar=None) -> dict:
+        return super().resolver_jogada(texto, rolagem, rid, antes_de_chamar=self.reservar_llm)
+
+
+_mcp = criar_mcp(lambda: app.state.servico)
+# Proteção contra DNS rebinding do MCP: só aceita o Host desta demonstração (e o local, para testes).
+_hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"] + [h.strip() for h in os.getenv(
+    "MESTRE_MCP_HOSTS", "assistente-mestre-dnd-652909036245.us-central1.run.app").split(",") if h.strip()]
+_mcp_app = _mcp.streamable_http_app(json_response=True, stateless_http=True,
+                                    transport_security=TransportSecuritySettings(allowed_hosts=_hosts))
+_uma_transcricao = threading.Semaphore(1)  # Whisper em CPU: duas ao mesmo tempo deixariam as duas lentas
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Aquecimento SÍNCRONO, antes de aceitar requisições. No Cloud Run com cobrança por requisição, a CPU fica
     # limitada fora das requisições: um aquecimento em segundo plano quase não anda (ficou 4 min "aquecendo")
     # e ainda disputou com a 1ª pergunta. Durante a subida o contêiner tem CPU cheia, e o servidor só passa a
-    # escutar a porta quando o índice está pronto.
+    # escutar a porta quando o índice (e o Whisper) estão prontos.
     if os.getenv("MESTRE_AQUECER", "1") == "1":
         t0 = time.perf_counter()
         await run_in_threadpool(lambda: _app.state.servico.comp.assistant.index.search("aquecimento", k=1))
         log.info("índice do SRD pronto em %.1fs", time.perf_counter() - t0)
+        if os.getenv("MESTRE_VOZ", "1") == "1":
+            t0 = time.perf_counter()
+            await run_in_threadpool(lambda: _app.state.servico.comp.transcriber)
+            log.info("Whisper pronto em %.1fs", time.perf_counter() - t0)
     _app.state.pronto = True
-    yield
+    # O app MCP montado não roda o próprio lifespan; quem abre o gerenciador de sessões é a API.
+    async with _mcp.session_manager.run():
+        yield
 
 
 app = FastAPI(title="Assistente de Mestre D&D — demo pública", version=__version__, lifespan=lifespan,
-              description="Regras do SRD 5.2.1 (CC-BY-4.0) com citação e abstenção. " + ATRIBUICAO)
-app.state.servico = Servico(cache=RespostaCache(Path(os.getenv("CACHE_PATH", "/tmp/respostas_cache.sqlite"))))
+              description="Regras do SRD 5.2.1 (CC-BY-4.0) com citação e abstenção, voz, foto da mesa e "
+                          "agente de jogada. " + ATRIBUICAO)
+app.state.servico = ServicoPublico(lambda: app.state.limites,
+                                   cache=RespostaCache(Path(os.getenv("CACHE_PATH", "/tmp/respostas_cache.sqlite"))))
 app.state.limites = Limitador()
 app.state.pronto = False
 
@@ -124,126 +186,100 @@ def _ip(request: Request) -> str:
     return fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
 
 
+def _rid(request: Request) -> str:
+    return request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16]
+
+
 def _erro(rid: str, http: int, codigo: str, msg: str, retry: bool = False) -> JSONResponse:
     return JSONResponse(Erro(request_id=rid, codigo=codigo, mensagem=msg, tentar_novamente=retry).model_dump(),
                         status_code=http, headers={"X-Request-ID": rid})
 
 
+async def _executar(request: Request, fn):
+    """Limite por pessoa, execução fora do event loop e erros no formato do contrato."""
+    rid = _rid(request)
+    if (msg := request.app.state.limites.pessoa(_ip(request))):
+        return _erro(rid, 429, "limite_de_uso", msg, True)
+    try:
+        out = await run_in_threadpool(fn, rid)
+    except TetoDiario as e:
+        return _erro(rid, 503, "teto_diario", str(e), True)
+    except QuotaExhausted:
+        return _erro(rid, 503, "cota_llm_esgotada", "A cota diária do modelo acabou. Volte amanhã.", True)
+    except EntradaInvalida as e:
+        return _erro(rid, 422, "entrada_invalida", str(e))
+    except Exception:  # noqa: BLE001
+        log.exception("rid=%s erro", rid)
+        return _erro(rid, 502, "falha_temporaria", "Falha ao processar. Tente de novo.", True)
+    log.info("rid=%s %s status=%s lat=%.2fs", rid, request.url.path, out.get("status"), out.get("latencia_s") or 0)
+    return JSONResponse(out, headers={"X-Request-ID": rid})
+
+
 @app.get("/v1/saude")
 def saude(request: Request):
     return {"status": "ok" if request.app.state.pronto else "aquecendo", "versao": __version__,
-            "corpus": config.CORPUS, "reranker": config.RERANK_MODEL, **request.app.state.limites.estado()}
+            "corpus": config.CORPUS, "reranker": config.RERANK_MODEL, "whisper": config.WHISPER_MODEL,
+            **request.app.state.limites.estado()}
 
 
 @app.post("/v1/perguntar")
 async def perguntar(body: PerguntaPublica, request: Request):
-    rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16]
-    lim: Limitador = request.app.state.limites
-    if (msg := lim.pessoa(_ip(request))):
-        return _erro(rid, 429, "limite_de_uso", msg, True)
-    serv: Servico = request.app.state.servico
-    from mestre.api.servico import impressao_digital
+    return await _executar(request, lambda rid: request.app.state.servico.perguntar(body.pergunta, "jogadores", rid))
 
-    em_cache = serv.cache.get(RespostaCache.chave(body.pergunta, "jogadores", impressao_digital())) is not None
-    if not em_cache and not lim.reservar_llm():
-        return _erro(rid, 503, "teto_diario", "A demonstração atingiu o limite diário de uso. Volte amanhã.", True)
-    try:
-        out = await run_in_threadpool(serv.perguntar, body.pergunta, "jogadores", rid)
-    except Exception as e:  # noqa: BLE001
-        from mestre.llm import QuotaExhausted
 
-        if isinstance(e, QuotaExhausted):
-            return _erro(rid, 503, "cota_llm_esgotada", "A cota diária do modelo acabou. Volte amanhã.", True)
-        log.exception("rid=%s erro", rid)
-        return _erro(rid, 502, "falha_temporaria", "Falha ao consultar o modelo. Tente de novo.", True)
-    log.info("rid=%s status=%s cache=%s lat=%.2fs", rid, out["status"], out.get("cache"), out["latencia_s"])
-    return JSONResponse(out, headers={"X-Request-ID": rid})
+@app.post("/v1/transcrever")
+async def transcrever(request: Request, audio: UploadFile = File(...)):
+    """Áudio gravado na página -> texto (Whisper large-v3-turbo em CPU). O arquivo é apagado ao fim."""
+    data = await audio.read(MAX_AUDIO_BYTES + 1)
+    if len(data) > MAX_AUDIO_BYTES:
+        return _erro(_rid(request), 413, "entrada_invalida", "Áudio grande demais (máx. 5 MB).")
+    sufixo = Path(audio.filename or "a.webm").suffix[:8] or ".webm"
+
+    def run(rid):
+        with _uma_transcricao:
+            return request.app.state.servico.transcrever(data, sufixo, rid, max_s=MAX_AUDIO_S)
+
+    return await _executar(request, run)
+
+
+@app.post("/v1/mesa")
+async def mesa(request: Request, foto: UploadFile = File(...)):
+    """Foto da mesa -> dados rolados (Gemini com visão). Conta 1 chamada no teto diário."""
+    data = await foto.read(MAX_FOTO_BYTES + 1)
+    if len(data) > MAX_FOTO_BYTES:
+        return _erro(_rid(request), 413, "entrada_invalida", "Foto grande demais (máx. 8 MB).")
+    sufixo = Path(foto.filename or "f.jpg").suffix[:8] or ".jpg"
+    return await _executar(request, lambda rid: request.app.state.servico.ler_mesa(data, sufixo, rid))
+
+
+@app.post("/v1/jogada/resolver")
+async def jogada_resolver(body: ResolverIn, request: Request):
+    """Agente embutido: narração (+ rolagem da foto) -> consulta as regras, faz a conta e verifica a saída."""
+    return await _executar(request,
+                           lambda rid: request.app.state.servico.resolver_jogada(body.texto, body.rolagem, rid))
 
 
 @app.post("/v1/jogada/calcular")
 def jogada_calcular(body: JogadaIn, request: Request):
     """Conta determinística da jogada (não usa LLM)."""
-    rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16]
-    return request.app.state.servico.calcular(rid, body.acao, body.dados_d20, body.alvo,
+    return request.app.state.servico.calcular(_rid(request), body.acao, body.dados_d20, body.alvo,
                                               [a.model_dump() for a in body.bonus],
                                               [a.model_dump() for a in body.ajustes_alvo], body.modo)
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.middleware("http")
+async def limite_mcp(request: Request, call_next):
+    """Cada chamada ao MCP conta no limite por pessoa, como as rotas REST."""
+    if request.url.path.startswith("/mcp") and request.method == "POST":
+        if (msg := request.app.state.limites.pessoa(_ip(request))):
+            return _erro(_rid(request), 429, "limite_de_uso", msg, True)
+    return await call_next(request)
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def pagina():
-    return PAGINA
+    return montar_pagina(publica=True, limite_min=LIMITE_MIN, limite_dia=LIMITE_DIA, max_audio_s=MAX_AUDIO_S)
 
 
-PAGINA = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Assistente de Mestre — demo</title>
-<style>
-:root { --fundo:#f6f7f9; --cartao:#fff; --texto:#1f2328; --suave:#59636e; --borda:#d1d9e0; --acento:#7a2e1f; }
-@media (prefers-color-scheme: dark) { :root { --fundo:#0f1115; --cartao:#171a20; --texto:#e6e8eb;
-  --suave:#9aa4ae; --borda:#2c323b; --acento:#e0895f; } }
-* { box-sizing:border-box } body { margin:0; background:var(--fundo); color:var(--texto);
-  font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width:760px; margin:0 auto; padding:28px 16px 48px; }
-h1 { font-size:1.5rem; margin:0 0 4px } .sub { color:var(--suave); margin:0 0 20px }
-.cartao { background:var(--cartao); border:1px solid var(--borda); border-radius:10px; padding:16px; margin:14px 0 }
-textarea { width:100%; min-height:84px; padding:10px; border-radius:8px; border:1px solid var(--borda);
-  background:var(--fundo); color:var(--texto); font:inherit; resize:vertical }
-button { margin-top:10px; padding:9px 18px; border:0; border-radius:8px; background:var(--acento); color:#fff;
-  font:inherit; font-weight:600; cursor:pointer } button:disabled { opacity:.6; cursor:wait }
-.ex { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px } .ex span { font-size:.85rem; padding:3px 9px;
-  border:1px solid var(--borda); border-radius:999px; cursor:pointer; color:var(--suave) }
-.resp { white-space:pre-wrap } .fontes { color:var(--suave); font-size:.9rem; margin-top:10px }
-.meta { color:var(--suave); font-size:.8rem; margin-top:8px } .abst { border-left:4px solid var(--acento) }
-footer { color:var(--suave); font-size:.8rem; margin-top:28px } a { color:var(--acento) }
-</style></head><body><main>
-<h1>Assistente de Mestre</h1>
-<p class="sub">Pergunte uma regra de D&amp;D em português. A resposta vem do <b>SRD 5.2.1</b> (em inglês),
-com a página citada; se a regra não estiver no material, o assistente prefere não responder.</p>
-<div class="cartao">
-  <textarea id="q" maxlength="300" placeholder="Ex.: Quanto a meia-cobertura soma na CA?"></textarea>
-  <button id="b">Perguntar</button>
-  <div class="ex" id="ex"></div>
-</div>
-<div id="out"></div>
-<footer>
-  Demonstração do TCC "Assistente de Mestre" (BI Master, PUC-Rio). Código e avaliação:
-  <a href="https://github.com/rvopvaz02/assistente-mestre-dnd">github.com/rvopvaz02/assistente-mestre-dnd</a>.
-  Limites: 10 perguntas por minuto e 60 por dia. As perguntas são enviadas ao Gemini (Google).<br><br>
-  This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast
-  LLC, available at <a href="https://www.dndbeyond.com/srd">https://www.dndbeyond.com/srd</a>. The SRD 5.2.1 is
-  licensed under the Creative Commons Attribution 4.0 International License, available at
-  <a href="https://creativecommons.org/licenses/by/4.0/legalcode">https://creativecommons.org/licenses/by/4.0/legalcode</a>.
-</footer>
-</main>
-<script>
-const ex = ["Quanto a meia-cobertura soma na CA?", "Estou caído: ataques contra mim têm vantagem?",
-            "Quanto dano causa uma queda?", "O que a ação Esquivar faz?", "Quanto dano causa a Bola de Fogo?"];
-const q = document.getElementById("q"), b = document.getElementById("b"), out = document.getElementById("out");
-for (const e of ex) { const s = document.createElement("span"); s.textContent = e;
-  s.onclick = () => { q.value = e; perguntar(); }; document.getElementById("ex").appendChild(s); }
-function el(tag, cls, txt) { const x = document.createElement(tag); if (cls) x.className = cls;
-  if (txt !== undefined) x.textContent = txt; return x; }
-async function perguntar() {
-  const pergunta = q.value.trim(); if (pergunta.length < 3) return;
-  b.disabled = true; b.textContent = "Consultando...";
-  const card = el("div", "cartao"); out.prepend(card);
-  card.appendChild(el("div", "meta", pergunta));
-  try {
-    const r = await fetch("/v1/perguntar", { method: "POST", headers: { "Content-Type": "application/json" },
-                                             body: JSON.stringify({ pergunta }) });
-    const d = await r.json();
-    if (!r.ok) { card.appendChild(el("div", "resp", d.mensagem || "Erro.")); return; }
-    if (d.status === "abstencao") card.classList.add("abst");
-    card.appendChild(el("div", "resp", d.resposta));
-    if (d.fontes && d.fontes.length) {
-      const f = el("div", "fontes"); f.appendChild(el("b", "", "Fontes: "));
-      f.appendChild(document.createTextNode(d.fontes.map(x => "[" + x.ref + "] " + x.citacao).join("  ·  ")));
-      card.appendChild(f);
-    }
-    card.appendChild(el("div", "meta", (d.cache ? "do cache · " : "") + d.latencia_s + " s"));
-  } catch (e) { card.appendChild(el("div", "resp", "Falha de rede. Tente de novo.")); }
-  finally { b.disabled = false; b.textContent = "Perguntar"; }
-}
-b.onclick = perguntar;
-q.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) perguntar(); });
-</script></body></html>"""
+# MCP por último: o Mount("/") casa qualquer caminho, então as rotas acima precisam vir antes. Endpoint: POST /mcp
+app.mount("/", _mcp_app)
