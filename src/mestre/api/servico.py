@@ -21,6 +21,32 @@ from mestre.api.contrato import Fonte, PerguntaOut
 from mestre.regras.verificacao import Rastro
 
 
+_TRAVA_CARGA = threading.RLock()
+
+
+def _uma_vez(nome: str):
+    """cached_property com trava: um componente pesado é construído uma vez só, mesmo com threads simultâneas.
+
+    Falha encontrada na publicação: o aquecimento em segundo plano e a 1ª pergunta construíram o índice ao
+    mesmo tempo. Resultado: duas cópias de cada modelo (estouro de 2 GiB de memória) e o ChromaDB aberto por
+    duas threads (KeyError / "Could not connect to tenant"). O cached_property do Python não tem trava.
+    """
+
+    def decorador(fabrica):
+        def construir(self):
+            with _TRAVA_CARGA:
+                if nome in self.__dict__:  # outra thread construiu enquanto esta esperava
+                    return self.__dict__[nome]
+                valor = fabrica(self)
+                self.__dict__[nome] = valor
+                return valor
+
+        construir.__name__ = nome
+        return cached_property(construir)
+
+    return decorador
+
+
 class Components:
     """Carregamento preguiçoso: a API sobe rápido e cada componente só pesa quando é usado.
     Testes substituem os atributos por objetos falsos."""
@@ -31,7 +57,7 @@ class Components:
 
         return GeminiLLM()
 
-    @cached_property
+    @_uma_vez("assistant")
     def assistant(self):
         from mestre.rag.answer import RulesAssistant
         from mestre.rag.index import HybridIndex
@@ -39,7 +65,7 @@ class Components:
 
         return RulesAssistant(HybridIndex(load_chunks()), self.llm)
 
-    @cached_property
+    @_uma_vez("transcriber")
     def transcriber(self):
         from mestre.asr.transcriber import Transcriber
 

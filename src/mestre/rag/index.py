@@ -96,8 +96,13 @@ class HybridIndex:
         return CrossEncoder(self.rerank_model_name, max_length=512)
 
     # ---------- busca ----------
-    def search(self, query: str, k: int = 5, mode: str = "hybrid", rerank: bool = True,
+    def search(self, query: str, k: int = 5, mode: str | None = None, rerank: bool = True,
                perfil: str = "jogadores", pool: int = 30) -> list[Hit]:
+        mode = mode or config.SEARCH_MODE
+        if config.EXPANDIR_CONSULTA:
+            from mestre.rag.glossario import expandir
+
+            query = expandir(query)
         allowed = PERMISSOES.get(perfil, {"jogadores"})
         ok = [i for i, c in enumerate(self.chunks) if c.permissao in allowed]
         ok_ids = {self.chunks[i].id for i in ok}

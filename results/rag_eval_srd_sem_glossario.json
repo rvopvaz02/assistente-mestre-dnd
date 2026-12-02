@@ -1,0 +1,203 @@
+{
+  "n_perguntas": 30,
+  "n_chunks": 287,
+  "embed_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "rerank_model": "BAAI/bge-reranker-v2-m3",
+  "recuperacao": {
+    "bm25": {
+      "geral": {
+        "recall@1": 0.0417,
+        "recall@3": 0.0833,
+        "recall@5": 0.0833,
+        "n": 24
+      },
+      "rotineira": {
+        "recall@1": 0.0714,
+        "recall@3": 0.1429,
+        "recall@5": 0.1429,
+        "n": 14
+      },
+      "composta": {
+        "recall@1": 0.0,
+        "recall@3": 0.0,
+        "recall@5": 0.0,
+        "n": 6
+      },
+      "adversarial": {
+        "recall@1": 0.0,
+        "recall@3": 0.0,
+        "recall@5": 0.0,
+        "n": 4
+      }
+    },
+    "denso": {
+      "geral": {
+        "recall@1": 0.5417,
+        "recall@3": 0.7083,
+        "recall@5": 0.75,
+        "n": 24
+      },
+      "rotineira": {
+        "recall@1": 0.5,
+        "recall@3": 0.7857,
+        "recall@5": 0.8571,
+        "n": 14
+      },
+      "composta": {
+        "recall@1": 0.6667,
+        "recall@3": 0.6667,
+        "recall@5": 0.6667,
+        "n": 6
+      },
+      "adversarial": {
+        "recall@1": 0.5,
+        "recall@3": 0.5,
+        "recall@5": 0.5,
+        "n": 4
+      }
+    },
+    "hibrido": {
+      "geral": {
+        "recall@1": 0.125,
+        "recall@3": 0.2917,
+        "recall@5": 0.5833,
+        "n": 24
+      },
+      "rotineira": {
+        "recall@1": 0.2143,
+        "recall@3": 0.3571,
+        "recall@5": 0.6429,
+        "n": 14
+      },
+      "composta": {
+        "recall@1": 0.0,
+        "recall@3": 0.3333,
+        "recall@5": 0.5,
+        "n": 6
+      },
+      "adversarial": {
+        "recall@1": 0.0,
+        "recall@3": 0.0,
+        "recall@5": 0.5,
+        "n": 4
+      }
+    },
+    "hibrido+rerank": {
+      "geral": {
+        "recall@1": 0.6667,
+        "recall@3": 0.875,
+        "recall@5": 0.9167,
+        "n": 24
+      },
+      "rotineira": {
+        "recall@1": 0.6429,
+        "recall@3": 0.8571,
+        "recall@5": 0.9286,
+        "n": 14
+      },
+      "composta": {
+        "recall@1": 0.8333,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "n": 6
+      },
+      "adversarial": {
+        "recall@1": 0.5,
+        "recall@3": 0.75,
+        "recall@5": 0.75,
+        "n": 4
+      }
+    },
+    "denso+rerank": {
+      "geral": {
+        "recall@1": 0.6667,
+        "recall@3": 0.9167,
+        "recall@5": 0.9167,
+        "n": 24
+      },
+      "rotineira": {
+        "recall@1": 0.5,
+        "recall@3": 0.8571,
+        "recall@5": 0.8571,
+        "n": 14
+      },
+      "composta": {
+        "recall@1": 0.8333,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "n": 6
+      },
+      "adversarial": {
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "n": 4
+      }
+    }
+  },
+  "abstencao_portao": {
+    "criterio": "maior limiar com >=95% de respostas no dev",
+    "dev": {
+      "limiar": 0.0001,
+      "abstencao_correta": 0.0,
+      "respondeu_quando_devia": 1.0,
+      "acuracia_balanceada": 0.5,
+      "n": 15
+    },
+    "teste": {
+      "limiar": 0.0001,
+      "abstencao_correta": 0.6667,
+      "respondeu_quando_devia": 1.0,
+      "acuracia_balanceada": 0.8333,
+      "n": 15
+    },
+    "alternativa_acuracia_balanceada": {
+      "dev": {
+        "limiar": 0.003,
+        "abstencao_correta": 1.0,
+        "respondeu_quando_devia": 0.9167,
+        "acuracia_balanceada": 0.9583,
+        "n": 15
+      },
+      "teste": {
+        "limiar": 0.003,
+        "abstencao_correta": 1.0,
+        "respondeu_quando_devia": 0.9167,
+        "acuracia_balanceada": 0.9583,
+        "n": 15
+      }
+    }
+  },
+  "scores_top1": {
+    "s01": 0.0001391222613165155,
+    "s02": 0.5051328539848328,
+    "s03": 0.04617512598633766,
+    "s04": 0.4584644138813019,
+    "s05": 0.229421466588974,
+    "s06": 0.9275009632110596,
+    "s07": 0.01483207382261753,
+    "s08": 0.001833168906159699,
+    "s09": 0.48279035091400146,
+    "s10": 0.6737517714500427,
+    "s11": 0.00745561346411705,
+    "s12": 0.0031402194872498512,
+    "s13": 0.04810374602675438,
+    "s14": 0.8278762102127075,
+    "c01": 0.25627803802490234,
+    "c02": 0.056207530200481415,
+    "c03": 0.14389269053936005,
+    "c04": 0.6820027828216553,
+    "c05": 0.45033249258995056,
+    "c06": 0.9160975217819214,
+    "n01": 0.0021737825591117144,
+    "n02": 4.670988710131496e-05,
+    "n03": 0.00018978092703036964,
+    "n04": 4.049578637932427e-05,
+    "n05": 0.0025614264886826277,
+    "n06": 0.00016230234177783132,
+    "a01": 0.022026346996426582,
+    "a02": 0.37135204672813416,
+    "a03": 0.06736134737730026,
+    "a04": 0.004699351266026497
+  }
+}
