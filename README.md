@@ -319,7 +319,7 @@ O Livro do Jogador é material protegido. O PDF, os trechos extraídos e os índ
 
 ---
 
-Matrícula: XXX.XXX.XXX
+Matrícula: 252.100.205
 
 Pontifícia Universidade Católica do Rio de Janeiro
 
