@@ -99,14 +99,15 @@ class Limitador:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    def aquecer():
-        t0 = time.perf_counter()
-        _app.state.servico.comp.assistant.index.search("aquecimento", k=1)
-        _app.state.pronto = True
-        log.info("índice do SRD pronto em %.1fs", time.perf_counter() - t0)
-
+    # Aquecimento SÍNCRONO, antes de aceitar requisições. No Cloud Run com cobrança por requisição, a CPU fica
+    # limitada fora das requisições: um aquecimento em segundo plano quase não anda (ficou 4 min "aquecendo")
+    # e ainda disputou com a 1ª pergunta. Durante a subida o contêiner tem CPU cheia, e o servidor só passa a
+    # escutar a porta quando o índice está pronto.
     if os.getenv("MESTRE_AQUECER", "1") == "1":
-        threading.Thread(target=aquecer, daemon=True).start()
+        t0 = time.perf_counter()
+        await run_in_threadpool(lambda: _app.state.servico.comp.assistant.index.search("aquecimento", k=1))
+        log.info("índice do SRD pronto em %.1fs", time.perf_counter() - t0)
+    _app.state.pronto = True
     yield
 
 

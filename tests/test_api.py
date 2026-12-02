@@ -223,3 +223,32 @@ def test_rastro_e_verificacao_pela_api(client):
     v = c.post("/v1/jogada/verificar", json={"request_id": "r1", "jogada": {
         "resultado": "acerto", "total": 14, "alvo_efetivo": 17, "ajustes_alvo": []}}).json()
     assert v["jogada"]["resultado"] == "erro" and not v["verificacao"]["confere"]
+
+
+def test_componente_pesado_construido_uma_vez_com_threads_simultaneas(monkeypatch):
+    # Reproduz a falha da publicação: aquecimento e 1ª pergunta construindo o índice ao mesmo tempo.
+    import threading
+    import time as _t
+
+    import mestre.rag.answer as answer_mod
+    import mestre.rag.index as index_mod
+    import mestre.rag.ingest as ingest_mod
+    from mestre.api.servico import Components
+
+    construcoes = []
+
+    class IndiceLento:
+        def __init__(self, chunks):
+            construcoes.append(1)
+            _t.sleep(0.3)
+
+    monkeypatch.setattr(index_mod, "HybridIndex", IndiceLento)
+    monkeypatch.setattr(ingest_mod, "load_chunks", lambda: [])
+    monkeypatch.setattr(answer_mod, "RulesAssistant", lambda idx, llm: ("assistente", idx))
+    comp = Components()
+    comp.__dict__["llm"] = None
+    vistos = []
+    ths = [threading.Thread(target=lambda: vistos.append(comp.assistant)) for _ in range(4)]
+    [t.start() for t in ths]
+    [t.join() for t in ths]
+    assert len(construcoes) == 1 and len({id(v) for v in vistos}) == 1
