@@ -113,6 +113,70 @@ def _sections_from_pdf(path: Path, ranges: list[list[int]], chapters: dict[str, 
         yield chapter, sec_title, sec_page, sec_pdf, _join_lines(sec_lines)
 
 
+def _norm_titulo(t: str) -> str:
+    return re.sub(r"[^a-z0-9\[\]]", "", t.lower())
+
+
+def _sections_from_pdf_fontes(path: Path, ranges: list[list[int]], chapters: dict[str, str]):
+    """Leitor para PDFs diagramados como o SRD 5.2.1: texto do pypdf, títulos pela FONTE (pdfplumber).
+
+    - O pypdf extrai o texto limpo e na ordem de leitura das duas colunas, mas não sabe o que é título
+      (no SRD os títulos não estão em caixa alta).
+    - O pdfplumber vê a fonte de cada caractere: títulos são GillSans-SemiBold 12/14 pt (ou versalete
+      GillSans-Bold-SC700); o corpo é Cambria 10 pt. Mas o PDF tem texto duplicado e invisível (negrito
+      simulado imprimindo a letra duas vezes), o que estraga a montagem das linhas por coordenada.
+    Por isso o texto vem do pypdf, e uma linha do pypdf é título quando bate com um título que o
+    pdfplumber achou na mesma página.
+    """
+    import pdfplumber
+    from pypdf import PdfReader
+
+    reader = PdfReader(str(path))
+    chap_starts = sorted((int(k), v) for k, v in chapters.items())
+    sec_title, sec_lines, sec_page, sec_pdf, chapter = "Introduction", [], None, None, ""
+    with pdfplumber.open(str(path)) as pdf:
+        for a, b in ranges:
+            for pdf_pg in range(a, b + 1):
+                for start, name in chap_starts:
+                    if pdf_pg >= start:
+                        chapter = name
+                pl = pdf.pages[pdf_pg - 1].dedupe_chars()  # tira as letras duplicadas do negrito simulado
+                titulos = {}
+                # Cada coluna em separado: sem o recorte, títulos das duas colunas viram uma linha só.
+                for x0, x1 in ((0, pl.width / 2), (pl.width / 2, pl.width)):
+                    for ln in pl.crop((x0, 0, x1, pl.height)).extract_text_lines(return_chars=True):
+                        cs = [c for c in ln["chars"] if c["text"].strip()]
+                        if cs and len(ln["text"]) <= 80 and all(
+                                ("SemiBold" in c["fontname"] and c["size"] >= 11.9) or "SC700" in c["fontname"] for c in cs):
+                            titulos[_norm_titulo(ln["text"])] = any("SC700" in c["fontname"] for c in cs)
+                lines = (reader.pages[pdf_pg - 1].extract_text() or "").splitlines()
+                # Cabeçalho do pypdf: "System Reference Document 5.2.1" e o número impresso da página.
+                printed = None
+                while lines and (lines[0].startswith("System Reference Document") or lines[0].strip().isdigit()):
+                    if lines[0].strip().isdigit():
+                        printed = int(lines[0])
+                    lines = lines[1:]
+                for ln in lines:
+                    chave = _norm_titulo(ln)
+                    # Títulos de quadro em versalete saem do pypdf como "unsEEn attackErs": minúscula seguida
+                    # de maiúscula dentro da palavra, linha curta e sem pontuação final.
+                    versalete = (len(ln.strip()) <= 50 and re.search(r"[a-z][A-Z]", ln)
+                                 and not ln.rstrip().endswith((".", ",", ";", ":")))
+                    if versalete:
+                        titulos.setdefault(chave, True)
+                    if chave and chave in titulos and len(ln.strip()) <= 70:
+                        if sec_lines:
+                            yield chapter, sec_title, sec_page, sec_pdf, _join_lines(sec_lines)
+                        titulo = ln.strip().title() if titulos[chave] else ln.strip()
+                        sec_title, sec_lines, sec_page, sec_pdf = titulo, [], printed, pdf_pg
+                    else:
+                        if not sec_lines:
+                            sec_page, sec_pdf = printed, pdf_pg
+                        sec_lines.append(ln)
+    if sec_lines:
+        yield chapter, sec_title, sec_page, sec_pdf, _join_lines(sec_lines)
+
+
 def _sections_from_md(path: Path):
     chapter, title, buf = "", "", []
     for ln in path.read_text(encoding="utf-8").splitlines():
@@ -150,7 +214,9 @@ def build_chunks(manifest_path: Path | None = None, max_chars: int | None = None
             print(f"Aviso: fonte '{src['id']}' não encontrada em {path}; pulando.")
             continue
         readings = load_readings(src["id"]) if visao else {}
-        if path.suffix.lower() == ".pdf":
+        if path.suffix.lower() == ".pdf" and src.get("leitor") == "fontes":
+            sections = _sections_from_pdf_fontes(path, src["paginas"], src.get("capitulos", {}))
+        elif path.suffix.lower() == ".pdf":
             sections = _sections_from_pdf(path, src["paginas"], src.get("capitulos", {}))
         else:
             sections = _sections_from_md(path)

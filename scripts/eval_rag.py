@@ -5,8 +5,8 @@
 3. Ponta a ponta (se houver GEMINI_API_KEY): abstenção correta, acerto da resposta, auditoria de
    citações, latência p50/p95 e tokens por pergunta.
 
-Uso:  uv run python scripts/eval_rag.py [--sem-llm]
-Saída: results/rag_eval.json e results/rag_eval.md
+Uso:  uv run python scripts/eval_rag.py [--sem-llm]      (MESTRE_CORPUS=srd avalia a versão pública)
+Saída: results/rag_eval{,_srd}.json e .md
 """
 
 from __future__ import annotations
@@ -24,9 +24,9 @@ from mestre import config
 from mestre.rag.index import PERMISSOES, HybridIndex
 from mestre.rag.ingest import Chunk, load_chunks
 
-TESTSET = config.DATA_DIR / "eval" / "rag_testset.jsonl"
+TESTSET = config.DATA_DIR / "eval" / f"rag_testset{config.SUFIXO}.jsonl"  # MESTRE_CORPUS=srd -> conjunto do SRD
 CONFIGS = {"bm25": ("bm25", False), "denso": ("dense", False), "hibrido": ("hybrid", False),
-           "hibrido+rerank": ("hybrid", True)}
+           "hibrido+rerank": ("hybrid", True), "denso+rerank": ("dense", True)}
 KS = (1, 3, 5)
 
 
@@ -71,7 +71,7 @@ def eval_retrieval(index: HybridIndex, testset: list[dict]) -> tuple[dict, dict]
         per_q = {}
         for q in testset:
             hits = index.search(q["pergunta"], k=max(KS), mode=mode, rerank=rr, perfil=q["perfil"])
-            if name == "hibrido+rerank":
+            if (mode, rr) == (config.SEARCH_MODE, True):  # o portão é calibrado na configuração de produção
                 top_scores[q["id"]] = hits[0].score if hits else 0.0
             if not q["evidencias"]:
                 continue
@@ -110,7 +110,7 @@ def calibrate(testset: list[dict], scores: dict[str, float]) -> dict:
             "alternativa_acuracia_balanceada": {"dev": best_bal, "teste": acc(best_bal["limiar"], "teste")}}
 
 
-def eval_end_to_end(index: HybridIndex, testset: list[dict], threshold: float) -> dict:
+def eval_end_to_end(index: HybridIndex, testset: list[dict], threshold: float, intervalo: float = 0.0) -> dict:
     from mestre.llm import GeminiLLM, QuotaExhausted
     from mestre.rag.answer import RulesAssistant
 
@@ -118,7 +118,11 @@ def eval_end_to_end(index: HybridIndex, testset: list[dict], threshold: float) -
     bot = RulesAssistant(index, llm, threshold=threshold)
     rows = []
     interrompido = None
-    for q in testset:
+    import time
+
+    for n, q in enumerate(testset):
+        if n and intervalo:
+            time.sleep(intervalo)  # plano grátis: 15 requisições/min; sem pausa a latência medida vira fila
         try:
             a = bot.ask(q["pergunta"], perfil=q["perfil"])
         except QuotaExhausted:
@@ -165,7 +169,7 @@ def to_markdown(res: dict) -> str:
     strata = ["geral", "rotineira", "composta", "adversarial"]
     L += ["| Configuração | " + " | ".join(f"{s} R@1 / R@3 / R@5" for s in strata) + " |",
           "|---|" + "---|" * len(strata)]
-    for name, r in res["recuperacao"].items():
+    for name, r in res["recuperacao"].items():  # noqa: B007
         cells = []
         for s in strata:
             v = r.get(s)
@@ -194,6 +198,7 @@ def to_markdown(res: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sem-llm", action="store_true", help="avalia só recuperação e portão de abstenção")
+    ap.add_argument("--intervalo", type=float, default=0.0, help="segundos entre perguntas no ponta a ponta")
     a = ap.parse_args()
     testset = [json.loads(l) for l in TESTSET.read_text(encoding="utf-8").splitlines() if l.strip()]
     chunks = load_chunks()
@@ -205,13 +210,13 @@ def main() -> None:
     res["abstencao_portao"] = calibrate(testset, scores)
     res["scores_top1"] = scores
     if not a.sem_llm and os.getenv("GEMINI_API_KEY"):
-        res["ponta_a_ponta"] = eval_end_to_end(index, testset, res["abstencao_portao"]["dev"]["limiar"])
+        res["ponta_a_ponta"] = eval_end_to_end(index, testset, res["abstencao_portao"]["dev"]["limiar"], a.intervalo)
     elif not a.sem_llm:
         print("Sem GEMINI_API_KEY: avaliação ponta a ponta pulada.", file=sys.stderr)
     config.RESULTS_DIR.mkdir(exist_ok=True)
-    (config.RESULTS_DIR / "rag_eval.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+    (config.RESULTS_DIR / f"rag_eval{config.SUFIXO}.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     md = to_markdown(res)
-    (config.RESULTS_DIR / "rag_eval.md").write_text(md, encoding="utf-8")
+    (config.RESULTS_DIR / f"rag_eval{config.SUFIXO}.md").write_text(md, encoding="utf-8")
     print(md)
 
 

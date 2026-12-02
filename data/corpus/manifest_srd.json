@@ -1,0 +1,19 @@
+{
+  "_comentario": "Corpus da versão pública (MESTRE_CORPUS=srd). SRD 5.2.1 da Wizards of the Coast, CC-BY-4.0. Baixar de https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf para data/corpus/. 'paginas' usa a numeração do PDF.",
+  "atribuicao": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
+  "fontes": [
+    {
+      "id": "srd-5.2.1",
+      "titulo": "SRD 5.2.1 (CC-BY-4.0)",
+      "caminho": "SRD_CC_v5.2.1.pdf",
+      "url": "https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf",
+      "versao": "5.2.1",
+      "vigente_desde": null,
+      "vigente_ate": null,
+      "permissao": "jogadores",
+      "leitor": "fontes",
+      "paginas": [[5, 18], [176, 191]],
+      "capitulos": {"5": "Playing the Game", "176": "Rules Glossary"}
+    }
+  ]
+}

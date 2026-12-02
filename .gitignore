@@ -222,7 +222,8 @@ __marimo__/
 .venv
 # material protegido por direitos autorais e artefatos derivados dele
 data/corpus/*.pdf
-data/processed/
+data/processed/*
+!data/processed/chunks_srd.jsonl
 # áudios pessoais (as referências em refs.csv são versionadas)
 data/audio/*.wav
 data/audio/*.mp3

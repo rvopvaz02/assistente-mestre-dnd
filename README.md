@@ -1,6 +1,6 @@
 # Assistente de Mestre: copiloto multimodal com IA generativa para sessões de D&D 5e
 
-#### Aluno: [NOME COMPLETO](https://github.com/rvopvaz02).
+#### Aluno: [Rafael Vaz de Oliveira Pinto](https://github.com/rvopvaz02).
 #### Orientador: [Leonardo Forero Mendoza](https://github.com/leofome8).
 
 ---

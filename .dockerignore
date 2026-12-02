@@ -1,0 +1,8 @@
+# A imagem pública leva só src/, o corpus do SRD processado e o glossário (ver Dockerfile).
+# Tudo o mais fica de fora, principalmente o Livro do Jogador e seus índices.
+*
+!src/
+!deploy/requirements-publico.txt
+!data/processed/chunks_srd.jsonl
+!data/vocab/glossario_pt_en.csv
+**/__pycache__
